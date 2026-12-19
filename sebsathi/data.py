@@ -1,6 +1,12 @@
-"""Price data: loading, validation and a SYNTHETIC sample generator."""
+"""Price data: loading, validation, the real Agmarknet default set and a SYNTHETIC generator."""
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+
+AGMARKNET_CSV = Path(__file__).resolve().parent.parent / "data" / "apple_prices_agmarknet.csv"
+AGMARKNET_SOURCE = ("Agmarknet modal prices (Directorate of Marketing and Inspection, Ministry of "
+                    "Agriculture and Farmers Welfare) via data.gov.in")
 
 COLUMNS = ["date", "market", "variety", "price_per_kg"]
 
@@ -21,6 +27,13 @@ def load_prices(source) -> pd.DataFrame:
     # one price per day per market/variety
     return (df.groupby(["market", "variety", "date"], as_index=False)["price_per_kg"]
               .median().sort_values("date"))
+
+
+def load_agmarknet() -> pd.DataFrame:
+    """The bundled real apple prices, with dates parsed."""
+    df = load_prices(AGMARKNET_CSV)
+    df["date"] = pd.to_datetime(df["date"])
+    return df
 
 
 def series_for(df: pd.DataFrame, market: str, variety: str) -> pd.Series:

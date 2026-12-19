@@ -146,3 +146,4 @@ footer a { color: var(--blue); }
 .sub { margin: 1rem 0 .3rem; font-size: .95rem; }
 .advanced { border-top: 1px solid var(--line); padding-top: .6rem; margin-top: .4rem; }
 #store-note { display: block; margin-top: .3rem; }
+.banner.real { background: var(--green-soft); color: var(--green); border-color: #b7dcc3; }

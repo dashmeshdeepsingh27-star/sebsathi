@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "app.py": { "excludeFiles": "{tests/**,data/**,public/**,.venv/**}" }
+    "app.py": { "excludeFiles": "{tests/**,data/sample_prices_SYNTHETIC.csv,public/**,.venv/**,scripts/**}" }
   }
 }

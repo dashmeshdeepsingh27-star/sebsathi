@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .data import load_prices, make_sample, series_for
+from .data import AGMARKNET_CSV, AGMARKNET_SOURCE, load_agmarknet, load_prices, make_sample, series_for
 from .decision import GRADE_FACTOR, allow, compare_backtest, decide, graded
 from .model import Costs, options_for
 
@@ -28,10 +28,24 @@ def _sample() -> pd.DataFrame:
     return df
 
 
-def _prices(csv: str | None) -> tuple[pd.DataFrame, bool]:
-    """Return (prices, is_synthetic)."""
+@lru_cache(maxsize=1)
+def _agmarknet() -> pd.DataFrame:
+    return load_agmarknet()
+
+
+@lru_cache(maxsize=1)
+def _agmarknet_grades() -> dict:
+    raw = pd.read_csv(AGMARKNET_CSV, usecols=["market", "variety", "grade"]).drop_duplicates()
+    return {(r.market, r.variety): r.grade for r in raw.itertuples()}
+
+
+Source = Literal["agmarknet", "demo"]
+
+
+def _prices(csv: str | None, source: Source = "agmarknet") -> tuple[pd.DataFrame, str]:
+    """Return (prices, kind) where kind is 'agmarknet', 'demo' or 'upload'."""
     if not csv:
-        return _sample(), True
+        return (_sample(), "demo") if source == "demo" else (_agmarknet(), "agmarknet")
     if len(csv.encode()) > MAX_CSV_BYTES:
         raise HTTPException(413, "CSV is larger than 3 MB.")
     try:
@@ -39,7 +53,17 @@ def _prices(csv: str | None) -> tuple[pd.DataFrame, bool]:
     except (ValueError, pd.errors.ParserError) as e:
         raise HTTPException(422, str(e)) from e
     df["date"] = pd.to_datetime(df["date"])
-    return df, False
+    return df, "upload"
+
+
+def harvest_date(series: pd.Series) -> pd.Timestamp:
+    """Growers decide at harvest: the latest 15 October with a recent price, else the last price date."""
+    for year in range(series.index.max().year, series.index.min().year, -1):
+        day = pd.Timestamp(year, 10, 15)
+        recent = series[day - pd.Timedelta(days=21): day]
+        if not recent.empty:
+            return day
+    return series.index.max()
 
 
 class CostsIn(BaseModel):
@@ -54,12 +78,13 @@ class CostsIn(BaseModel):
 
 class MetaIn(BaseModel):
     csv: str | None = None
+    source: Source = "agmarknet"
 
 
 class AdviseIn(BaseModel):
     market: str
     variety: str
-    date: str | None = None          # YYYY-MM-DD; default: latest price
+    date: str | None = None          # YYYY-MM-DD; default: latest harvest (15 Oct) with data
     grade: str = "A"
     boxes: int = Field(200, ge=1, le=1_000_000)
     box_kg: float = Field(16.0, gt=0, le=60)
@@ -69,6 +94,7 @@ class AdviseIn(BaseModel):
     keep: Literal["home", "store", "either"] = "either"   # where the grower can keep apples
     costs: CostsIn = CostsIn()
     csv: str | None = None
+    source: Source = "agmarknet"
 
 
 @app.get("/api/health")
@@ -78,17 +104,24 @@ def health():
 
 @app.post("/api/meta")
 def meta(body: MetaIn):
-    df, synthetic = _prices(body.csv)
-    choices = {m: sorted(g["variety"].unique().tolist()) for m, g in df.groupby("market")}
-    first, last = df["date"].min(), df["date"].max()
-    harvest = pd.Timestamp(last.year if (last.month, last.day) >= (10, 15) else last.year - 1, 10, 15)
+    df, kind = _prices(body.csv, body.source)
+    grades = _agmarknet_grades() if kind == "agmarknet" else {}
+    markets = {}
+    for (m, v), part in df.groupby(["market", "variety"]):
+        series = part.set_index("date")["price_per_kg"].sort_index()
+        markets.setdefault(m, {})[v] = {
+            "default_date": harvest_date(series).date().isoformat(),
+            "first": series.index.min().date().isoformat(),
+            "last": series.index.max().date().isoformat(),
+            "size": grades.get((m, v)),
+        }
     return {
-        "synthetic": synthetic,
-        "markets": choices,
-        "first_date": first.date().isoformat(),
-        "last_date": last.date().isoformat(),
-        # growers decide at harvest, so open on the latest 15 October rather than the last price
-        "default_date": max(harvest, first).date().isoformat(),
+        "kind": kind,
+        "synthetic": kind == "demo",
+        "source": AGMARKNET_SOURCE if kind == "agmarknet" else None,
+        "markets": markets,
+        "first_date": df["date"].min().date().isoformat(),
+        "last_date": df["date"].max().date().isoformat(),
         "grades": GRADE_FACTOR,
         "default_costs": asdict(Costs()),
     }
@@ -96,7 +129,7 @@ def meta(body: MetaIn):
 
 @app.post("/api/advise")
 def advise(body: AdviseIn):
-    df, synthetic = _prices(body.csv)
+    df, kind = _prices(body.csv, body.source)
     series = series_for(df, body.market, body.variety)
     if series.empty:
         raise HTTPException(422, f"No prices for {body.variety} at {body.market}.")
@@ -105,7 +138,7 @@ def advise(body: AdviseIn):
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     try:
-        today = pd.Timestamp(body.date) if body.date else series.index.max()
+        today = pd.Timestamp(body.date) if body.date else harvest_date(series)
     except ValueError as e:
         raise HTTPException(422, "Date must be YYYY-MM-DD.") from e
     costs = Costs(**body.costs.model_dump())
@@ -127,7 +160,8 @@ def advise(body: AdviseIn):
         totals["beats_both"] = bool(totals["sebsathi"] >= max(totals["always_sell"], totals["always_store"]))
 
     return {
-        "synthetic": synthetic,
+        "kind": kind,
+        "synthetic": kind == "demo",
         "date": today.date().isoformat(),
         "price_today": round(now, 2),
         "kg": kg,

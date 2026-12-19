@@ -1,7 +1,8 @@
 """Download apple mandi prices from Agmarknet (via data.gov.in) and write SebSathi's CSV format.
 
 Usage:
-    DATA_GOV_IN_KEY=<your key> python scripts/fetch_agmarknet.py data/apple_prices_agmarknet.csv
+    DATA_GOV_IN_KEY=<your key> python scripts/fetch_agmarknet.py /tmp/apple_raw.csv
+    python scripts/clean_agmarknet.py /tmp/apple_raw.csv data/apple_prices_agmarknet.csv
 
 Get a free key at https://data.gov.in (sign in, then My Account -> API key).
 Source dataset: "Variety-wise Daily Market Prices Data of Commodity", Directorate of Marketing
@@ -81,4 +82,4 @@ def main(out_path: str):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "data/apple_prices_agmarknet.csv")
+    main(sys.argv[1] if len(sys.argv) > 1 else "apple_raw.csv")

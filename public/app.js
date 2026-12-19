@@ -29,6 +29,7 @@
     document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
     fillStores();
     storeNote();
+    if (state.last_price) $("source").textContent = t("source_banner", { last: state.last_price });
     if (state.csv) $("upload-status").textContent = t("using_upload", { name: state.csvName });
     if (state.last) render(state.last);
   }
@@ -107,6 +108,7 @@
       shock_drop: $("shock_drop").value / 100,
       costs: costs(),
       csv: state.csv,
+      source: "agmarknet",
     };
   }
 
@@ -124,17 +126,32 @@
     const meta = await api("/api/meta", { csv: state.csv });
     state.meta = meta;
     $("demo").hidden = !meta.synthetic;
+    $("source").hidden = meta.kind !== "agmarknet";
     const markets = Object.keys(meta.markets);
-    fillSelect($("market"), markets, $("market").value || "Sopore");
-    fillSelect($("variety"), meta.markets[$("market").value], $("variety").value || "Delicious");
-    $("date").min = meta.first_date;
-    $("date").max = meta.last_date;
-    $("date").value = meta.default_date;
-    $("scenarios-bar").hidden = !meta.synthetic;
+    fillSelect($("market"), markets, $("market").value || "Sopore (Nowpora)");
+    pickVariety($("variety").value || "Delicious");
+    $("scenarios-bar").hidden = meta.kind !== "agmarknet";
     document.querySelectorAll("[data-cost]").forEach((i) => {
       const v = meta.default_costs[i.dataset.cost];
       if (i.value === "") i.value = "pct" in i.dataset ? +(v * 100).toFixed(2) : v;
     });
+  }
+
+  // variety list and decision date follow the chosen market
+  function pickVariety(prefer) {
+    const vs = state.meta.markets[$("market").value];
+    fillSelect($("variety"), Object.keys(vs), prefer);
+    seriesDates();
+  }
+  function seriesDates() {
+    const info = state.meta.markets[$("market").value][$("variety").value];
+    $("date").min = info.first;
+    $("date").max = info.last;
+    $("date").value = info.default_date;
+    state.size = info.size;
+    if (state.last) $("source").textContent = t("source_banner", { last: info.last });
+    state.last_price = info.last;
+    $("source").textContent = t("source_banner", { last: info.last });
   }
 
   function schedule() {
@@ -169,7 +186,8 @@
     const card = $("verdict");
     card.className = "card verdict " + v.action;
     card.hidden = false;
-    $("today").textContent = t("today_price", { p: kgFmt(now), g: grade, date: r.date });
+    $("today").textContent = t("today_price", { p: kgFmt(now), g: grade, date: r.date })
+      + (r.kind === "agmarknet" && state.size ? " · " + t("size_" + state.size) : "");
     $("v-title").textContent = t("v_" + v.action, { days: v.days });
     if (v.action === "SPLIT") {
       const keep = Math.round(boxes * v.store_share);
@@ -220,6 +238,13 @@
     const pos = (x) => ((x - lo) / (hi - lo)) * 100 + "%";
     const side = document.documentElement.dir === "rtl" ? "right" : "left";
     const at = (node, x) => { node.style[side] = pos(x); return node; };
+    // labels are centred on their mark, except near an end where they would spill out of the card
+    const edge = (node, x) => {
+      const f = (x - lo) / (hi - lo), rtl = side === "right";
+      node.style.transform = f < 0.15 ? "translateX(0)" : f > 0.85 ? (rtl ? "translateX(100%)" : "translateX(-100%)")
+        : (rtl ? "translateX(50%)" : "translateX(-50%)");
+      return node;
+    };
     const band = el("div", { class: "band" });
     band.style[side] = pos(v.low);
     band.style.width = ((v.high - v.low) / (hi - lo)) * 100 + "%";
@@ -227,9 +252,9 @@
       el("div", { class: "track" }), band,
       at(el("div", { class: "mark mid", title: t("typical") }), v.typical),
       at(el("div", { class: "mark now", title: t("sell_today") }), now),
-      at(el("div", { class: "lbl" }, "₹" + kgFmt(v.low)), v.low),
-      at(el("div", { class: "lbl" }, "₹" + kgFmt(v.high)), v.high),
-      at(el("div", { class: "lbl now-l" }, t("sell_today") + " ₹" + kgFmt(now)), now),
+      edge(at(el("div", { class: "lbl" }, "₹" + kgFmt(v.low)), v.low), v.low),
+      edge(at(el("div", { class: "lbl" }, "₹" + kgFmt(v.high)), v.high), v.high),
+      edge(at(el("div", { class: "lbl now-l" }, t("sell_today") + " ₹" + kgFmt(now)), now), now),
     );
   }
 
@@ -270,7 +295,7 @@
     $("bt-card").hidden = false;
     if (!avg) {
       $("bt-bars").replaceChildren();
-      $("bt-verdict").textContent = t("bt_none");
+      $("bt-verdict").textContent = t(r.kind === "agmarknet" ? "bt_none_mandi" : "bt_none");
       $("bt-demo").hidden = true;
       $("bt-table").replaceChildren();
       return;
@@ -302,10 +327,8 @@
     localStorage.setItem("lang", state.lang);
     applyLang();
   }));
-  $("market").addEventListener("change", () => {
-    fillSelect($("variety"), state.meta.markets[$("market").value], $("variety").value);
-    schedule();
-  });
+  $("market").addEventListener("change", () => { pickVariety($("variety").value); schedule(); });
+  $("variety").addEventListener("change", seriesDates);
   const pctOut = (inp, out) => { out.textContent = inp.value + "%"; };
   document.querySelectorAll('input[name="keep"], input[name="home"], input[name="loan"], input[name="risk"], #store')
     .forEach((n) => n.addEventListener("change", applySimple));
@@ -341,20 +364,21 @@
     schedule();
   });
 
-  // demo scenarios (synthetic data only): each sets a few inputs and re-runs
+  // real past cases from the Agmarknet data, one per verdict; each sets a few inputs and re-runs
   const SCENARIOS = {
-    split: { market: "Sopore", variety: "Delicious", grade: "A", risk: 10, shock: false },
-    store: { market: "Sopore", variety: "Delicious", grade: "A", risk: 25, shock: false },
-    shock: { market: "Sopore", variety: "Delicious", grade: "A", risk: 10, shock: true },
-    sell: { market: "Sopore", variety: "Delicious", grade: "C", risk: 10, shock: false },
+    store: { market: "Jammu (Narwal)", variety: "Delicious", date: "2025-10-15", grade: "A", risk: 10, shock: false },
+    split: { market: "Jammu (Narwal)", variety: "Delicious", date: "2016-10-15", grade: "A", risk: 10, shock: false },
+    hold: { market: "Shopian", variety: "Delicious", date: "2025-10-15", grade: "A", risk: 10, shock: false },
+    shock: { market: "Sopore (Nowpora)", variety: "Delicious", date: "2025-10-15", grade: "A", risk: 10, shock: true },
+    sell: { market: "Sopore (Nowpora)", variety: "Delicious", date: "2025-10-15", grade: "A", risk: 10, shock: false },
   };
   const SCN_BASE = { keep: "either", store: "lassipora", home: "good", loan: "bank" };
   document.querySelectorAll("[data-scn]").forEach((b) => b.addEventListener("click", () => {
     const sc = SCENARIOS[b.dataset.scn];
     $("market").value = sc.market;
-    fillSelect($("variety"), state.meta.markets[sc.market], sc.variety);
+    pickVariety(sc.variety);
     setRadio("grade", sc.grade);
-    $("date").value = state.meta.default_date;
+    $("date").value = sc.date;
     setRadio("keep", SCN_BASE.keep); setRadio("home", SCN_BASE.home); setRadio("loan", SCN_BASE.loan);
     setRadio("risk", sc.risk); $("store").value = SCN_BASE.store;
     applySimple();

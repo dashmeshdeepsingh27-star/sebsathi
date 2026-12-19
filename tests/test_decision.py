@@ -72,13 +72,24 @@ def client():
     return TestClient(app)
 
 
-def test_api_meta(client):
+def test_api_meta_defaults_to_agmarknet(client):
     m = client.post("/api/meta", json={}).json()
-    assert m["synthetic"] and "Sopore" in m["markets"]
+    assert m["kind"] == "agmarknet" and not m["synthetic"] and "Agmarknet" in m["source"]
+    sopore = m["markets"]["Sopore (Nowpora)"]["Delicious"]
+    assert sopore["default_date"].endswith("-10-15") and sopore["size"] in {"Large", "Medium"}
+
+
+def test_api_advise_real_data(client):
+    r = client.post("/api/advise", json={"market": "Jammu (Narwal)", "variety": "Delicious"})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["kind"] == "agmarknet" and j["date"].endswith("-10-15")
+    assert j["backtest"]["average"]["seasons"] >= 5
 
 
 def test_api_advise(client):
-    r = client.post("/api/advise", json={"market": "Sopore", "variety": "Delicious", "boxes": 100})
+    r = client.post("/api/advise", json={"market": "Sopore", "variety": "Delicious", "boxes": 100,
+                                         "source": "demo"})
     assert r.status_code == 200
     j = r.json()
     assert j["verdict"]["action"] in {"SELL", "HOLD", "STORE", "SPLIT"}
@@ -98,7 +109,7 @@ def test_api_uploaded_csv(client):
 def test_api_rejects_bad_input(client):
     assert client.post("/api/meta", json={"csv": "a,b\n1,2\n"}).status_code == 422
     assert client.post("/api/advise", json={"market": "Nowhere", "variety": "X"}).status_code == 422
-    assert client.post("/api/advise", json={"market": "Sopore", "variety": "Delicious",
+    assert client.post("/api/advise", json={"market": "Sopore", "variety": "Delicious", "source": "demo",
                                             "date": "2030-01-01"}).status_code == 422
 
 
@@ -111,6 +122,6 @@ def test_allow_filters_by_where_grower_can_keep():
 
 def test_api_home_only_never_stores(client):
     r = client.post("/api/advise", json={"market": "Sopore", "variety": "Delicious", "date": "2024-10-15",
-                                         "keep": "home", "max_downside": 0.4}).json()
+                                         "keep": "home", "max_downside": 0.4, "source": "demo"}).json()
     assert all(o["action"] != "STORE" for o in r["options"])
     assert r["verdict"]["action"] in {"SELL", "HOLD", "SPLIT"} and r["verdict"]["wait_action"] != "STORE"
