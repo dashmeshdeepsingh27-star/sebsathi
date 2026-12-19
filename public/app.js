@@ -81,7 +81,8 @@
     fillSelect($("variety"), meta.markets[$("market").value], $("variety").value || "Delicious");
     $("date").min = meta.first_date;
     $("date").max = meta.last_date;
-    $("date").value = meta.last_date;
+    $("date").value = meta.default_date;
+    $("scenarios-bar").hidden = !meta.synthetic;
     document.querySelectorAll("[data-cost]").forEach((i) => {
       const v = meta.default_costs[i.dataset.cost];
       if (i.value === "") i.value = "pct" in i.dataset ? +(v * 100).toFixed(2) : v;
@@ -288,6 +289,25 @@
     await loadMeta();
     schedule();
   });
+
+  // demo scenarios (synthetic data only): each sets a few inputs and re-runs
+  const SCENARIOS = {
+    split: { market: "Sopore", variety: "Delicious", grade: "A", risk: 10, shock: false },
+    store: { market: "Sopore", variety: "Delicious", grade: "A", risk: 25, shock: false },
+    shock: { market: "Sopore", variety: "Delicious", grade: "A", risk: 10, shock: true },
+    sell: { market: "Sopore", variety: "Delicious", grade: "C", risk: 10, shock: false },
+  };
+  document.querySelectorAll("[data-scn]").forEach((b) => b.addEventListener("click", () => {
+    const sc = SCENARIOS[b.dataset.scn];
+    $("market").value = sc.market;
+    fillSelect($("variety"), state.meta.markets[sc.market], sc.variety);
+    document.querySelector(`input[name="grade"][value="${sc.grade}"]`).checked = true;
+    $("date").value = state.meta.default_date;
+    $("risk").value = sc.risk; pctOut($("risk"), $("risk_out"));
+    $("shock").checked = sc.shock; $("shock-drop-row").hidden = !sc.shock;
+    run();
+    $("verdict").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
 
   // ---------- start ----------
   pctOut($("risk"), $("risk_out"));

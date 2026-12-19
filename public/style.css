@@ -86,7 +86,7 @@ small, .small { font-size: .82rem; }
 .muted { color: var(--muted); }
 button.link { background: none; border: 0; color: var(--blue); text-decoration: underline; padding: 0; font: inherit; cursor: pointer; }
 
-.verdict { border-width: 2px; }
+.verdict { border-width: 2px; scroll-margin-top: 5.5rem; }
 .verdict.SELL { border-color: var(--green); background: linear-gradient(var(--green-soft), #fff 60%); }
 .verdict.HOLD { border-color: var(--blue); background: linear-gradient(var(--blue-soft), #fff 60%); }
 .verdict.STORE { border-color: var(--blue); background: linear-gradient(var(--blue-soft), #fff 60%); }
@@ -134,3 +134,11 @@ tr.picked td { background: var(--amber-soft); font-weight: 600; }
 .error { border-color: var(--red); color: var(--red); background: var(--red-soft); }
 footer { text-align: center; padding: 1.5rem 1rem 2.5rem; font-size: .85rem; color: var(--muted); }
 footer a { color: var(--blue); }
+
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: 0 0 1rem; font-size: .88rem; }
+.chips span { color: var(--muted); }
+.chips button {
+  border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: .4rem .75rem;
+  font: inherit; cursor: pointer;
+}
+.chips button:hover { border-color: var(--ink); }

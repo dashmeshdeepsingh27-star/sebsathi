@@ -78,11 +78,15 @@ def health():
 def meta(body: MetaIn):
     df, synthetic = _prices(body.csv)
     choices = {m: sorted(g["variety"].unique().tolist()) for m, g in df.groupby("market")}
+    first, last = df["date"].min(), df["date"].max()
+    harvest = pd.Timestamp(last.year if (last.month, last.day) >= (10, 15) else last.year - 1, 10, 15)
     return {
         "synthetic": synthetic,
         "markets": choices,
-        "first_date": df["date"].min().date().isoformat(),
-        "last_date": df["date"].max().date().isoformat(),
+        "first_date": first.date().isoformat(),
+        "last_date": last.date().isoformat(),
+        # growers decide at harvest, so open on the latest 15 October rather than the last price
+        "default_date": max(harvest, first).date().isoformat(),
         "grades": GRADE_FACTOR,
         "default_costs": asdict(Costs()),
     }

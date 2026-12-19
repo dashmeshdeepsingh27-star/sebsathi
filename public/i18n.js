@@ -1,6 +1,7 @@
 // UI text in English, Hindi and Urdu. Hindi and Urdu should be reviewed by a native speaker.
 window.I18N = {
   en: {
+    try: "Try an example:", scn_split: "Harvest: split", scn_store: "Bolder grower: store", scn_shock: "Highway closed: hold", scn_sell: "Grade C: sell",
     dir: "ltr",
     tagline: "Sell, hold or store? Decision help for Kashmir apple growers.",
     demo: "Demo data: these prices are made up. Upload real mandi prices before acting on any advice.",
@@ -58,6 +59,7 @@ window.I18N = {
     source: "Source code", how: "How it decides",
   },
   hi: {
+    try: "उदाहरण देखें:", scn_split: "तुड़ाई: बाँटें", scn_store: "ज़्यादा जोखिम: स्टोर", scn_shock: "हाईवे बंद: रोकें", scn_sell: "ग्रेड C: बेचें",
     dir: "ltr",
     tagline: "बेचें, रोकें या स्टोर करें? कश्मीर के सेब बागवानों के लिए फ़ैसले में मदद।",
     demo: "डेमो डेटा: ये दाम काल्पनिक हैं। किसी सलाह पर अमल करने से पहले असली मंडी भाव अपलोड करें।",
@@ -115,6 +117,7 @@ window.I18N = {
     source: "सोर्स कोड", how: "यह कैसे तय करता है",
   },
   ur: {
+    try: "مثال دیکھیں:", scn_split: "کٹائی: تقسیم", scn_store: "زیادہ خطرہ: سٹور", scn_shock: "ہائی وے بند: روکیں", scn_sell: "گریڈ C: بیچیں",
     dir: "rtl",
     tagline: "بیچیں، روکیں یا سٹور کریں؟ کشمیر کے سیب کاشتکاروں کے لیے فیصلے میں مدد۔",
     demo: "ڈیمو ڈیٹا: یہ قیمتیں فرضی ہیں۔ کسی مشورے پر عمل کرنے سے پہلے اصل منڈی کے بھاؤ اپلوڈ کریں۔",
