@@ -121,8 +121,14 @@ def realised(series: pd.Series, today: pd.Timestamp, verdict: Verdict, costs: Co
     return verdict.store_share * kept + (1 - verdict.store_share) * now
 
 
+def allow(options: list, keep: str = "either") -> list:
+    """Drop the waiting options a grower cannot use: keep is 'home', 'store' or 'either'."""
+    banned = {"home": "STORE", "store": "HOLD"}.get(keep)
+    return [o for o in options if o.action != banned]
+
+
 def compare_backtest(series: pd.Series, costs: Costs, max_downside: float = 0.10,
-                     store_days: int = 150, decision_md=(10, 15)) -> pd.DataFrame:
+                     store_days: int = 150, decision_md=(10, 15), keep: str = "either") -> pd.DataFrame:
     """Each past harvest: SebSathi's advice vs always selling and always storing, using only past data."""
     rows = []
     for year in range(series.index.min().year, series.index.max().year + 1):
@@ -133,7 +139,7 @@ def compare_backtest(series: pd.Series, costs: Costs, max_downside: float = 0.10
             continue
         if len(options) == 1:
             continue
-        verdict = decide(options, costs, max_downside)
+        verdict = decide(allow(options, keep), costs, max_downside)
         ours = realised(series, today, verdict, costs)
         later = _price_near(series, today + pd.Timedelta(days=store_days))
         if ours is None or later is None or today + pd.Timedelta(days=store_days) > series.index.max():

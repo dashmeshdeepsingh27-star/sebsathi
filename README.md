@@ -13,7 +13,8 @@ Built for the **Adaptics Open Innovation Hackathon 2026** (agricultural supply c
 | **Verdict** | SELL, HOLD at home, STORE in a CA store, or **SPLIT** (sell part now, store the rest) |
 | **Rupee range** | Bad / typical / good year value for the whole lot and per box, against selling today |
 | **Break-even price** | "Waiting only pays if the price is above ₹X/kg after N days" |
-| **Your own costs** | CA rent, handling, shrinkage, home storage, loan interest, how long fruit keeps |
+| **Plain questions, not numbers** | "Where can you keep your apples?", "Which cold store?", "How long does fruit stay good at home?", "Loan from a bank or a commission agent?", "How much loss can you take?" Each answer fills in the costs behind the scenes |
+| **Advanced panel** | For FPO staff and helpers: every cost number, box weight, decision date and CSV upload |
 | **Grade** | A, B or C (B and C estimated from A prices) |
 | **Shock switch** | Highway (NH-44) closed or a mandi glut: if fruit can wait, hold two weeks and re-check |
 | **Three languages** | English, Hindi, Urdu (right to left). Link straight to one with `?lang=hi` or `?lang=ur` |
@@ -45,6 +46,19 @@ date,market,variety,price_per_kg
 
 Dates as `YYYY-MM-DD`. Mandi prices are usually quoted per quintal or per box: convert to per kg first. At least 4 seasons are needed (3 past ones plus the current one).
 
+### Placeholders
+
+Every number behind the plain-language answers is an **example, not a quote**, and lives in `public/app.js` (`STORES`, `HOME`, `LOAN`):
+
+| Answer | Fills in |
+| --- | --- |
+| Cold store: Lassipora, Sopore/Baramulla, Shopian, Srinagar/Budgam, Other | CA rent ₹1.4–1.6/kg/month, handling ₹2–2.5/kg |
+| Fruit keeps at home ~2 months / ~1 month / ~2 weeks | longest hold 60 / 30 / 14 days, loss 4% / 6% / 10% a month |
+| No loan / Bank or KCC / Commission agent | interest 0.5% / 0.75% / 1.5% a month |
+| Loss you can take: very little / some / a lot | 5% / 10% / 25% of today's value |
+
+Grade B and C prices are estimated at 80% and 60% of grade A (`GRADE_FACTOR` in `sebsathi/decision.py`).
+
 Cost defaults (CA rent ₹1.5/kg/month, 1% CA loss/month, 5% home loss/month, 1% interest/month) are placeholders informed by reported 2024 CA rates of ₹1–2/kg/month; growers should enter local quotes.
 
 ## Run it locally
@@ -73,6 +87,13 @@ tests/                 pytest suite
 ```
 
 API docs are served at `/docs` when running.
+
+## Roadmap
+
+- **Voice and WhatsApp.** The grower answers 3 or 4 questions by voice in Kashmiri, Urdu or Hindi and gets a one-line verdict back. This suits growers who don't read or type comfortably.
+- **Middleman mode.** An FPO or village agent enters local rates and prices once for many growers; growers just receive their verdict by SMS or WhatsApp.
+- **Real cold store rates.** Replace the example store list with quotes collected from CA operators, updated each season.
+- **Crowdsourced defaults.** Growers tap "my cost is higher / lower" and the regional defaults improve over time.
 
 ## Limits and next steps
 

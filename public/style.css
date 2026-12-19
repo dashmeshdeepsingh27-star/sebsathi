@@ -72,7 +72,7 @@ output { font-weight: 600; color: var(--ink); }
 .seg label { margin: 0; flex: 1; }
 .seg input { position: absolute; opacity: 0; }
 .seg span {
-  display: block; text-align: center; padding: .5rem 0; border: 1px solid var(--line);
+  display: block; text-align: center; padding: .5rem .25rem; font-size: .85rem; line-height: 1.25; height: 100%; border: 1px solid var(--line);
   border-radius: 10px; cursor: pointer; font-weight: 600; color: var(--ink); margin: 0;
 }
 .seg input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -142,3 +142,7 @@ footer a { color: var(--blue); }
   font: inherit; cursor: pointer;
 }
 .chips button:hover { border-color: var(--ink); }
+
+.sub { margin: 1rem 0 .3rem; font-size: .95rem; }
+.advanced { border-top: 1px solid var(--line); padding-top: .6rem; margin-top: .4rem; }
+#store-note { display: block; margin-top: .3rem; }

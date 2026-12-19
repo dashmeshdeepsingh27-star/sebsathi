@@ -27,6 +27,8 @@
     document.documentElement.dir = d.dir;
     document.querySelectorAll("[data-t]").forEach((n) => (n.textContent = t(n.dataset.t)));
     document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
+    fillStores();
+    storeNote();
     if (state.csv) $("upload-status").textContent = t("using_upload", { name: state.csvName });
     if (state.last) render(state.last);
   }
@@ -46,6 +48,51 @@
     return out;
   }
 
+  const radio = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+  const setRadio = (name, value) => { document.querySelector(`input[name="${name}"][value="${value}"]`).checked = true; };
+
+  // ---------- plain-language answers -> cost numbers ----------
+  // PLACEHOLDERS: example figures, not real quotes. Replace with rates collected from stores and growers.
+  const STORES = [
+    { id: "lassipora", name: "Lassipora, Pulwama", rent: 1.5, handling: 2.0 },
+    { id: "sopore", name: "Sopore / Baramulla", rent: 1.4, handling: 2.5 },
+    { id: "shopian", name: "Shopian", rent: 1.5, handling: 2.0 },
+    { id: "budgam", name: "Srinagar / Budgam", rent: 1.6, handling: 2.0 },
+    { id: "other", name: null, rent: 1.5, handling: 2.0 },
+  ];
+  const HOME = { good: { days: 60, loss: 4 }, ok: { days: 30, loss: 6 }, poor: { days: 14, loss: 10 } };
+  const LOAN = { none: 0.5, bank: 0.75, agent: 1.5 };   // % a month; "none" still counts money tied up
+
+  function setCost(key, v) { document.querySelector(`[data-cost="${key}"]`).value = v; }
+
+  function applySimple() {
+    const keep = radio("keep");
+    $("store-row").hidden = keep === "home";
+    $("home-row").hidden = keep === "store";
+    const st = STORES.find((x) => x.id === $("store").value) || STORES[0];
+    setCost("store_rent_per_month", st.rent);
+    setCost("store_handling", st.handling);
+    const h = HOME[radio("home")];
+    setCost("max_hold_days", h.days);
+    setCost("hold_loss_per_month", h.loss);
+    setCost("interest_per_month", LOAN[radio("loan")]);
+    $("risk_pct").value = radio("risk");
+    storeNote();
+  }
+
+  function storeNote() {
+    const kgBox = parseFloat($("box_kg").value) || 16;
+    const rent = parseFloat(document.querySelector('[data-cost="store_rent_per_month"]').value) || 0;
+    const hand = parseFloat(document.querySelector('[data-cost="store_handling"]').value) || 0;
+    $("store-note").textContent = t("store_note", { rent: Math.round(rent * kgBox), hand: Math.round(hand * kgBox) });
+  }
+
+  function fillStores() {
+    const keep = $("store").value || STORES[0].id;
+    $("store").replaceChildren(...STORES.map((x) => el("option", { value: x.id }, x.name || t("store_other"))));
+    $("store").value = keep;
+  }
+
   function body() {
     return {
       market: $("market").value,
@@ -54,7 +101,8 @@
       grade: document.querySelector('input[name="grade"]:checked').value,
       boxes: Math.max(1, parseInt($("boxes").value, 10) || 1),
       box_kg: Math.max(1, parseFloat($("box_kg").value) || 16),
-      max_downside: $("risk").value / 100,
+      max_downside: (parseFloat($("risk_pct").value) || 0) / 100,
+      keep: radio("keep"),
       shock: $("shock").checked,
       shock_drop: $("shock_drop").value / 100,
       costs: costs(),
@@ -259,7 +307,10 @@
     schedule();
   });
   const pctOut = (inp, out) => { out.textContent = inp.value + "%"; };
-  $("risk").addEventListener("input", () => pctOut($("risk"), $("risk_out")));
+  document.querySelectorAll('input[name="keep"], input[name="home"], input[name="loan"], input[name="risk"], #store')
+    .forEach((n) => n.addEventListener("change", applySimple));
+  $("box_kg").addEventListener("input", storeNote);
+  document.querySelectorAll("[data-cost]").forEach((n) => n.addEventListener("input", storeNote));
   $("shock_drop").addEventListener("input", () => pctOut($("shock_drop"), $("shock_drop_out")));
   $("shock").addEventListener("change", () => { $("shock-drop-row").hidden = !$("shock").checked; });
   document.querySelector(".inputs").addEventListener("input", schedule);
@@ -297,23 +348,25 @@
     shock: { market: "Sopore", variety: "Delicious", grade: "A", risk: 10, shock: true },
     sell: { market: "Sopore", variety: "Delicious", grade: "C", risk: 10, shock: false },
   };
+  const SCN_BASE = { keep: "either", store: "lassipora", home: "good", loan: "bank" };
   document.querySelectorAll("[data-scn]").forEach((b) => b.addEventListener("click", () => {
     const sc = SCENARIOS[b.dataset.scn];
     $("market").value = sc.market;
     fillSelect($("variety"), state.meta.markets[sc.market], sc.variety);
-    document.querySelector(`input[name="grade"][value="${sc.grade}"]`).checked = true;
+    setRadio("grade", sc.grade);
     $("date").value = state.meta.default_date;
-    $("risk").value = sc.risk; pctOut($("risk"), $("risk_out"));
+    setRadio("keep", SCN_BASE.keep); setRadio("home", SCN_BASE.home); setRadio("loan", SCN_BASE.loan);
+    setRadio("risk", sc.risk); $("store").value = SCN_BASE.store;
+    applySimple();
     $("shock").checked = sc.shock; $("shock-drop-row").hidden = !sc.shock;
     run();
     $("verdict").scrollIntoView({ behavior: "smooth", block: "start" });
   }));
 
   // ---------- start ----------
-  pctOut($("risk"), $("risk_out"));
   pctOut($("shock_drop"), $("shock_drop_out"));
   applyLang();
-  loadMeta().then(run).catch((e) => {
+  loadMeta().then(() => { applySimple(); run(); }).catch((e) => {
     $("error").textContent = t("error") + e.message;
     $("error").hidden = false;
   });

@@ -4,6 +4,7 @@ import os
 from dataclasses import asdict
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
@@ -11,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .data import load_prices, make_sample, series_for
-from .decision import GRADE_FACTOR, compare_backtest, decide, graded
+from .decision import GRADE_FACTOR, allow, compare_backtest, decide, graded
 from .model import Costs, options_for
 
 MAX_CSV_BYTES = 3_000_000
@@ -65,6 +66,7 @@ class AdviseIn(BaseModel):
     max_downside: float = Field(0.10, ge=0, le=0.6)
     shock: bool = False
     shock_drop: float = Field(0.2, ge=0, le=0.9)
+    keep: Literal["home", "store", "either"] = "either"   # where the grower can keep apples
     costs: CostsIn = CostsIn()
     csv: str | None = None
 
@@ -108,7 +110,7 @@ def advise(body: AdviseIn):
         raise HTTPException(422, "Date must be YYYY-MM-DD.") from e
     costs = Costs(**body.costs.model_dump())
     try:
-        options = options_for(series, today, costs)
+        options = allow(options_for(series, today, costs), body.keep)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -117,7 +119,7 @@ def advise(body: AdviseIn):
     now = options[0].typical
     history = series[:today]
     history = history[history.index >= today - pd.DateOffset(years=3)]
-    bt = compare_backtest(series[:today], costs, body.max_downside)
+    bt = compare_backtest(series[:today], costs, body.max_downside, keep=body.keep)
     totals = None
     if not bt.empty:
         totals = {k: round(float(bt[k].mean()), 2) for k in ("always_sell", "always_store", "sebsathi")}

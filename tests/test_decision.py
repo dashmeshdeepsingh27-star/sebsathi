@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from sebsathi.api import app
 from sebsathi.data import make_sample, series_for
-from sebsathi.decision import compare_backtest, decide, graded, split_share
+from sebsathi.decision import allow, compare_backtest, decide, graded, split_share
 from sebsathi.model import Costs, Option
 
 SELL = Option("SELL", 0, 50, 50, 50)
@@ -100,3 +100,17 @@ def test_api_rejects_bad_input(client):
     assert client.post("/api/advise", json={"market": "Nowhere", "variety": "X"}).status_code == 422
     assert client.post("/api/advise", json={"market": "Sopore", "variety": "Delicious",
                                             "date": "2030-01-01"}).status_code == 422
+
+
+def test_allow_filters_by_where_grower_can_keep():
+    opts = [SELL, Option("HOLD", 30, 1, 2, 3), Option("STORE", 90, 1, 2, 3)]
+    assert [o.action for o in allow(opts, "home")] == ["SELL", "HOLD"]
+    assert [o.action for o in allow(opts, "store")] == ["SELL", "STORE"]
+    assert allow(opts, "either") == opts
+
+
+def test_api_home_only_never_stores(client):
+    r = client.post("/api/advise", json={"market": "Sopore", "variety": "Delicious", "date": "2024-10-15",
+                                         "keep": "home", "max_downside": 0.4}).json()
+    assert all(o["action"] != "STORE" for o in r["options"])
+    assert r["verdict"]["action"] in {"SELL", "HOLD", "SPLIT"} and r["verdict"]["wait_action"] != "STORE"
