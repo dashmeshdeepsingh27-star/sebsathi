@@ -8,19 +8,31 @@ Built for the **Adaptics Open Innovation Hackathon 2026** (agricultural supply c
 
 ## What it does
 
-| Feature | What the grower sees |
-| --- | --- |
-| **Verdict** | SELL, HOLD at home, STORE in a CA store, or **SPLIT** (sell part now, store the rest) |
-| **Rupee range** | Bad / typical / good year value for the whole lot and per box, against selling today |
-| **Break-even price** | "Waiting only pays if the price is above ₹X/kg after N days" |
-| **Plain questions, not numbers** | "Where can you keep your apples?", "Which cold store?", "How long does fruit stay good at home?", "Loan from a bank or a commission agent?", "How much loss can you take?" Each answer fills in the costs behind the scenes |
-| **Advanced panel** | For FPO staff and helpers: every cost number, box weight, decision date and CSV upload |
-| **Grade** | A, B or C (B and C estimated from A prices) |
-| **Shock switch** | Highway (NH-44) closed or a mandi glut: if fruit can wait, hold two weeks and re-check |
-| **Three languages** | English, Hindi, Urdu (right to left). Link straight to one with `?lang=hi` or `?lang=ur` |
-| **Honest backtest** | Replays the advice on 15 October of each past season, using only data known then, against "always sell" and "always store" |
-| **Bring your own data** | Upload a CSV of real mandi prices; nothing is stored on the server |
-| **Phone first** | Works in any phone browser and can be added to the home screen |
+Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left):
+
+1. **Dashboard**: the verdict for your crop at a glance, the rupee result, the break-even price and a 3-year price trend. Your answers are remembered on the phone.
+2. **Get advice**: a few taps, then **Sell, Hold, Store or Split** with a bad / typical / good ₹ range for the whole lot and per box, the break-even price and every option compared.
+3. **Market prices**: real Agmarknet history for each market and variety, and harvest vs spring prices season by season.
+4. **How it works**: the track record on real prices, this crop's backtest, how the decision is made, what is assumed and what's next.
+
+| Question the grower answers | Options | What it changes |
+| --- | --- | --- |
+| Market, variety, grade, boxes | lists and taps | price series and lot size |
+| Where can you keep your apples? | home / cold store / either | which options are allowed |
+| Which cold store? | Lassipora, Sopore/Baramulla, Shopian, Srinagar/Budgam, other | CA rent and handling |
+| How long does fruit keep at home? | ~2 months / ~1 month / ~2 weeks | home shrinkage and longest hold |
+| Loan for this crop? | none / bank or KCC / commission agent | interest |
+| Bank or KCC rate | 7% a year / 4% if repaid on time / **enter my own** | interest |
+| Agent charges interest? | no / yes (**enter rate**) / not sure (18% a year) | interest |
+| Must you sell through this agent? | yes / no | warns before advising a CA store |
+| How much is still unpaid? (optional) | ₹ | interest only on that share of the crop's value |
+| Agent's commission on sale | 6% / 8% / not sure (7%) / **enter my own** | net sale value |
+| Transport to the mandi per box | usual for that market / **enter my own** | net sale value |
+| Need the money by a date? | no / yes (**date**) | caps how long it may advise waiting |
+| How much loss can you take? | very little / some / a lot | loss limit 5% / 10% / 25% |
+| Highway closed or mandi glut? | switch + how far prices fell | two-week hold if the fruit can wait |
+
+An **Advanced** panel (for FPO staff and helpers) shows every number behind the answers, box weight, decision date and a CSV upload. A live demo of each verdict is one tap away under "Real past cases".
 
 ## How it decides
 
@@ -50,20 +62,20 @@ python scripts/clean_agmarknet.py /tmp/apple_raw.csv data/apple_prices_agmarknet
 
 ### What the backtest shows on real prices
 
-`python scripts/backtest_report.py` replays the advice on 15 October of every past season where the outcome is known, with the app's default answers. Average net ₹/kg:
+`python scripts/backtest_report.py` replays the advice on 15 October of every past season where the outcome is known, with the app's default answers (including 7% commission, the market's usual transport and a 7% bank loan), and writes `public/track_record.json` for the How it works page. Average net ₹/kg:
 
 | Market, variety | Seasons | Always sell at harvest | Always store 5 months | Follow SebSathi |
 | --- | ---: | ---: | ---: | ---: |
-| Jammu (Narwal), Delicious | 11 | 40.9 | 57.8 | 57.3 |
-| Delhi (Azadpur), Delicious | 8 | 45.4 | 35.7 | 45.4 |
-| Delhi (Azadpur), Royal Delicious | 7 | 62.2 | 53.5 | 55.8 |
-| Parimpora (Srinagar), Delicious | 4 | 43.7 | 29.1 | 43.7 |
-| Jammu (Narwal), American | 2 | 12.5 | 17.2 | 12.5 |
-| Jammu (Narwal), Maharaji | 2 | 14.2 | 18.3 | 14.2 |
-| Delhi (Azadpur), Golden | 1 | 35.9 | 26.0 | 35.9 |
-| **All 35 market-seasons** | **35** | **43.2** | **43.1** | **47.1** |
+| Jammu (Narwal), Delicious | 11 | 33.7 | 49.3 | 48.8 |
+| Delhi (Azadpur), Delicious | 8 | 34.7 | 25.5 | 34.7 |
+| Delhi (Azadpur), Royal Delicious | 7 | 50.3 | 42.2 | 44.3 |
+| Parimpora (Srinagar), Delicious | 4 | 39.4 | 25.4 | 39.4 |
+| Jammu (Narwal), American | 2 | 7.2 | 11.2 | 7.2 |
+| Jammu (Narwal), Maharaji | 2 | 8.9 | 12.3 | 8.9 |
+| Delhi (Azadpur), Golden | 1 | 25.9 | 16.4 | 25.9 |
+| **All 35 market-seasons** | **35** | **34.8** | **34.5** | **38.3** |
 
-Over all 35 cases SebSathi averaged **₹47.1/kg against ₹43.2 for always selling and ₹43.1 for always storing**, about 9% more than either simple rule. It advised SELL 26 times, STORE 7 and SPLIT 2. Read this with care: most of the gain comes from Jammu Delicious, where storing paid well, and SebSathi did worse than always selling for Delhi Royal Delicious after one losing store call. 35 cases is a small sample.
+Over all 35 cases SebSathi averaged **₹38.3/kg against ₹34.8 for always selling and ₹34.5 for always storing**, about 10% more than either simple rule. It advised SELL 26 times, STORE 7 and SPLIT 2. Read this with care: most of the gain comes from Jammu Delicious, where storing paid well, and SebSathi did worse than always selling for Delhi Royal Delicious after one losing store call. 35 cases is a small sample.
 
 Kashmir mandis (Sopore, Shopian, Parimpora) record almost no prices in the months after harvest, so their storage outcomes cannot be checked; the app says so and points to Jammu or Delhi.
 
@@ -71,13 +83,15 @@ A **synthetic demo set** is still generated by `sebsathi/data.py` for tests (`"s
 
 ### Placeholders
 
-Every number behind the plain-language answers is an **example, not a quote**, and lives in `public/app.js` (`STORES`, `HOME`, `LOAN`):
+Every number behind the plain-language answers is an **example, not a quote**, and lives in `public/app.js` (`STORES`, `HOME`, `TRANSPORT_PER_BOX` and the loan constants):
 
 | Answer | Fills in |
 | --- | --- |
 | Cold store: Lassipora, Sopore/Baramulla, Shopian, Srinagar/Budgam, Other | CA rent ₹1.4–1.6/kg/month, handling ₹2–2.5/kg |
 | Fruit keeps at home ~2 months / ~1 month / ~2 weeks | longest hold 60 / 30 / 14 days, loss 4% / 6% / 10% a month |
-| No loan / Bank or KCC / Commission agent | interest 0.5% / 0.75% / 1.5% a month |
+| No loan / Bank or KCC / Commission agent | 6% / 7% (or 4%, or your rate) / 18% (or your rate) a year |
+| Commission | 7% unless you pick 6%, 8% or your own |
+| Transport per box | ₹20 to Kashmir mandis, ₹70 to Jammu, ₹120 to Delhi, or your own |
 | Loss you can take: very little / some / a lot | 5% / 10% / 25% of today's value |
 
 Grade B and C prices are estimated at 80% and 60% of grade A (`GRADE_FACTOR` in `sebsathi/decision.py`).
@@ -90,7 +104,7 @@ Cost defaults (CA rent ₹1.5/kg/month, 1% CA loss/month, 5% home loss/month, 1%
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 uvicorn app:app --reload        # open http://localhost:8000
-python -m pytest                # 24 tests
+python -m pytest                # 28 tests
 ```
 
 ## Deploy
@@ -104,8 +118,8 @@ app.py                 entry point (FastAPI app)
 sebsathi/model.py      seasonal forecast, net value, break-even, base backtest
 sebsathi/decision.py   verdict: grade, split selling, shock hold, backtest vs simple rules
 sebsathi/data.py       CSV loading and validation, synthetic data generator
-sebsathi/api.py        HTTP API: POST /api/meta, POST /api/advise
-public/                web app (plain HTML, CSS and JS, no build step)
+sebsathi/api.py        HTTP API: POST /api/meta, /api/advise, /api/prices
+public/                web app, 4 pages (plain HTML, CSS and JS, no build step)
 tests/                 pytest suite
 ```
 

@@ -125,3 +125,34 @@ def test_api_home_only_never_stores(client):
                                          "keep": "home", "max_downside": 0.4, "source": "demo"}).json()
     assert all(o["action"] != "STORE" for o in r["options"])
     assert r["verdict"]["action"] in {"SELL", "HOLD", "SPLIT"} and r["verdict"]["wait_action"] != "STORE"
+
+
+def test_cash_date_caps_waiting(client):
+    base = {"market": "Jammu (Narwal)", "variety": "Delicious", "date": "2025-10-15"}
+    free = client.post("/api/advise", json=base).json()
+    capped = client.post("/api/advise", json={**base, "cash_by": "2025-12-15"}).json()
+    assert capped["max_wait_days"] == 61
+    assert all(o["days"] <= 61 for o in capped["options"])
+    assert capped["verdict"]["days"] <= 61 and free["max_wait_days"] is None
+
+
+def test_loan_owed_scales_interest(client):
+    base = {"market": "Jammu (Narwal)", "variety": "Delicious", "costs": {"interest_per_month": 0.01}}
+    full = client.post("/api/advise", json=base).json()
+    part = client.post("/api/advise", json={**base, "loan_owed": 10_000}).json()
+    assert full["interest_used"] == pytest.approx(0.01)
+    assert 0 < part["interest_used"] < 0.01
+
+
+def test_commission_and_transport_lower_net_sale(client):
+    base = {"market": "Sopore (Nowpora)", "variety": "Delicious"}
+    plain = client.post("/api/advise", json=base).json()
+    costly = client.post("/api/advise", json={**base, "costs": {"commission": 0.1, "transport_per_kg": 2}}).json()
+    assert plain["price_today"] == costly["price_today"]
+    assert costly["sell_net"] == pytest.approx(plain["price_today"] * 0.9 - 2, abs=0.01)
+
+
+def test_prices_endpoint(client):
+    r = client.post("/api/prices", json={"market": "Delhi (Azadpur)", "variety": "Royal Delicious"}).json()
+    assert r["records"] > 1000 and r["weekly"]
+    assert any(s["spring"] is not None for s in r["seasons"])

@@ -1,12 +1,15 @@
-// SebSathi web app: collects the grower's inputs, asks the API, shows the verdict.
+// SebSathi web app: four pages (dashboard, advice, market prices, how it works) over one API.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const urlLang = new URLSearchParams(location.search).get("lang");
-  const state = { lang: (urlLang in I18N && urlLang) || localStorage.getItem("lang") || "en", csv: null, csvName: "", meta: null, last: null };
-  let timer = null, seq = 0;
+  const state = {
+    lang: (urlLang in I18N && urlLang) || localStorage.getItem("lang") || "en",
+    csv: null, csvName: "", meta: null, last: null, prices: null, track: null, size: null, lastPrice: null,
+  };
+  let timer = null, seq = 0, pseq = 0;
 
-  // ---------- text ----------
+  // ---------- helpers ----------
   const t = (key, vars = {}) => {
     const s = (I18N[state.lang] && I18N[state.lang][key]) ?? I18N.en[key] ?? key;
     return s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
@@ -14,103 +17,19 @@
   const rs = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
   const signed = (n) => (n >= 0 ? "+" : "−") + "₹" + Math.abs(Math.round(n)).toLocaleString("en-IN");
   const kgFmt = (n) => n.toLocaleString("en-IN", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const pct = (f) => (f >= 0 ? "+" : "−") + Math.abs(Math.round(f * 100)) + "%";
   const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) k === "class" ? (e.className = v) : e.setAttribute(k, v);
     for (const kid of kids) e.append(kid);
     return e;
   };
-
-  function applyLang() {
-    const d = I18N[state.lang];
-    document.documentElement.lang = state.lang;
-    document.documentElement.dir = d.dir;
-    document.querySelectorAll("[data-t]").forEach((n) => (n.textContent = t(n.dataset.t)));
-    document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
-    fillStores();
-    storeNote();
-    if (state.last_price) $("source").textContent = t("source_banner", { last: state.last_price });
-    if (state.csv) $("upload-status").textContent = t("using_upload", { name: state.csvName });
-    if (state.last) render(state.last);
-  }
-
-  // ---------- inputs ----------
-  function fillSelect(sel, values, keep) {
-    sel.replaceChildren(...values.map((v) => el("option", { value: v }, v)));
-    if (values.includes(keep)) sel.value = keep;
-  }
-
-  function costs() {
-    const out = {};
-    document.querySelectorAll("[data-cost]").forEach((i) => {
-      const v = parseFloat(i.value);
-      if (!Number.isNaN(v)) out[i.dataset.cost] = "pct" in i.dataset ? v / 100 : v;
-    });
-    return out;
-  }
-
   const radio = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
-  const setRadio = (name, value) => { document.querySelector(`input[name="${name}"][value="${value}"]`).checked = true; };
-
-  // ---------- plain-language answers -> cost numbers ----------
-  // PLACEHOLDERS: example figures, not real quotes. Replace with rates collected from stores and growers.
-  const STORES = [
-    { id: "lassipora", name: "Lassipora, Pulwama", rent: 1.5, handling: 2.0 },
-    { id: "sopore", name: "Sopore / Baramulla", rent: 1.4, handling: 2.5 },
-    { id: "shopian", name: "Shopian", rent: 1.5, handling: 2.0 },
-    { id: "budgam", name: "Srinagar / Budgam", rent: 1.6, handling: 2.0 },
-    { id: "other", name: null, rent: 1.5, handling: 2.0 },
-  ];
-  const HOME = { good: { days: 60, loss: 4 }, ok: { days: 30, loss: 6 }, poor: { days: 14, loss: 10 } };
-  const LOAN = { none: 0.5, bank: 0.75, agent: 1.5 };   // % a month; "none" still counts money tied up
-
-  function setCost(key, v) { document.querySelector(`[data-cost="${key}"]`).value = v; }
-
-  function applySimple() {
-    const keep = radio("keep");
-    $("store-row").hidden = keep === "home";
-    $("home-row").hidden = keep === "store";
-    const st = STORES.find((x) => x.id === $("store").value) || STORES[0];
-    setCost("store_rent_per_month", st.rent);
-    setCost("store_handling", st.handling);
-    const h = HOME[radio("home")];
-    setCost("max_hold_days", h.days);
-    setCost("hold_loss_per_month", h.loss);
-    setCost("interest_per_month", LOAN[radio("loan")]);
-    $("risk_pct").value = radio("risk");
-    storeNote();
-  }
-
-  function storeNote() {
-    const kgBox = parseFloat($("box_kg").value) || 16;
-    const rent = parseFloat(document.querySelector('[data-cost="store_rent_per_month"]').value) || 0;
-    const hand = parseFloat(document.querySelector('[data-cost="store_handling"]').value) || 0;
-    $("store-note").textContent = t("store_note", { rent: Math.round(rent * kgBox), hand: Math.round(hand * kgBox) });
-  }
-
-  function fillStores() {
-    const keep = $("store").value || STORES[0].id;
-    $("store").replaceChildren(...STORES.map((x) => el("option", { value: x.id }, x.name || t("store_other"))));
-    $("store").value = keep;
-  }
-
-  function body() {
-    return {
-      market: $("market").value,
-      variety: $("variety").value,
-      date: $("date").value || null,
-      grade: document.querySelector('input[name="grade"]:checked').value,
-      boxes: Math.max(1, parseInt($("boxes").value, 10) || 1),
-      box_kg: Math.max(1, parseFloat($("box_kg").value) || 16),
-      max_downside: (parseFloat($("risk_pct").value) || 0) / 100,
-      keep: radio("keep"),
-      shock: $("shock").checked,
-      shock_drop: $("shock_drop").value / 100,
-      costs: costs(),
-      csv: state.csv,
-      source: "agmarknet",
-    };
-  }
+  const setRadio = (name, value) => {
+    const r = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (r) r.checked = true;
+  };
+  const num = (id, fallback = 0) => { const v = parseFloat($(id).value); return Number.isNaN(v) ? fallback : v; };
 
   async function api(path, payload) {
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -122,25 +41,172 @@
     return j;
   }
 
-  async function loadMeta() {
-    const meta = await api("/api/meta", { csv: state.csv });
-    state.meta = meta;
-    $("demo").hidden = !meta.synthetic;
-    $("source").hidden = meta.kind !== "agmarknet";
-    const markets = Object.keys(meta.markets);
-    fillSelect($("market"), markets, $("market").value || "Sopore (Nowpora)");
-    pickVariety($("variety").value || "Delicious");
-    $("scenarios-bar").hidden = meta.kind !== "agmarknet";
-    document.querySelectorAll("[data-cost]").forEach((i) => {
-      const v = meta.default_costs[i.dataset.cost];
-      if (i.value === "") i.value = "pct" in i.dataset ? +(v * 100).toFixed(2) : v;
-    });
+  // ---------- pages ----------
+  const VIEWS = ["home", "advice", "prices", "about"];
+  function route() {
+    const name = (location.hash.replace(/^#\/?/, "") || "home").split("?")[0];
+    const view = VIEWS.includes(name) ? name : "home";
+    document.querySelectorAll("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== view));
+    document.querySelectorAll("[data-nav]").forEach((a) => a.setAttribute("aria-current", a.dataset.nav === view ? "page" : "false"));
+    document.title = "SebSathi · " + t("nav_" + view);
+    if (view === "prices") loadPrices();
+    if (view === "about") loadTrack();
+    window.scrollTo(0, 0);
   }
 
-  // variety list and decision date follow the chosen market
+  // ---------- language ----------
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = I18N[state.lang].dir;
+    document.querySelectorAll("[data-t]").forEach((n) => (n.textContent = t(n.dataset.t)));
+    document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
+    fillStores();
+    storeNote();
+    transportLabel();
+    if (state.lastPrice) $("source").textContent = t("source_banner", { last: state.lastPrice });
+    if (state.csv) $("upload-status").textContent = t("using_upload", { name: state.csvName });
+    if (state.last) render(state.last);
+    if (state.prices) renderPrices(state.prices);
+    if (state.track) renderTrack(state.track);
+  }
+
+  // ---------- plain-language answers -> cost numbers ----------
+  // PLACEHOLDERS: example figures, not real quotes. Replace with rates collected from stores and growers.
+  const STORES = [
+    { id: "lassipora", name: "Lassipora, Pulwama", rent: 1.5, handling: 2.0 },
+    { id: "sopore", name: "Sopore / Baramulla", rent: 1.4, handling: 2.5 },
+    { id: "shopian", name: "Shopian", rent: 1.5, handling: 2.0 },
+    { id: "budgam", name: "Srinagar / Budgam", rent: 1.6, handling: 2.0 },
+    { id: "other", name: null, rent: 1.5, handling: 2.0 },
+  ];
+  const HOME = { good: { days: 60, loss: 4 }, ok: { days: 30, loss: 6 }, poor: { days: 14, loss: 10 } };
+  const NO_LOAN_RATE = 6;        // % a year: money tied up in fruit still has a cost
+  const AGENT_DEFAULT_RATE = 18; // % a year when the grower is not sure
+  const TRANSPORT_PER_BOX = { "Delhi (Azadpur)": 120, "Jammu (Narwal)": 70 };  // Rs per box from the orchard
+  const TRANSPORT_DEFAULT = 20;
+
+  const setCost = (key, v) => { document.querySelector(`[data-cost="${key}"]`).value = +(+v).toFixed(3); };
+  const usualTransport = () => TRANSPORT_PER_BOX[$("market").value] ?? TRANSPORT_DEFAULT;
+
+  function showCustoms() {
+    document.querySelectorAll(".custom[data-for]").forEach((c) => {
+      c.hidden = radio(c.dataset.for) !== "custom";
+    });
+    // a sensible starting date when the grower says they need cash by a date: two months after deciding
+    if (radio("cash") === "custom" && !$("cash_custom").value && $("date").value) {
+      const d = new Date($("date").value); d.setDate(d.getDate() + 60);
+      $("cash_custom").value = d.toISOString().slice(0, 10);
+    }
+  }
+
+  function yearlyRate() {
+    const loan = radio("loan");
+    if (loan === "none") return NO_LOAN_RATE;
+    if (loan === "bank") return radio("bank_rate") === "custom" ? num("bank_rate_custom", 7) : +radio("bank_rate");
+    const a = radio("agent_int");
+    return a === "no" ? NO_LOAN_RATE : a === "custom" ? num("agent_int_custom", AGENT_DEFAULT_RATE) : AGENT_DEFAULT_RATE;
+  }
+
+  function applySimple() {
+    const keep = radio("keep"), loan = radio("loan");
+    $("store-row").hidden = keep === "home";
+    $("home-row").hidden = keep === "store";
+    $("bank-box").hidden = loan !== "bank";
+    $("agent-box").hidden = loan !== "agent";
+    $("owed-row").hidden = loan === "none";
+    showCustoms();
+    const st = STORES.find((x) => x.id === $("store").value) || STORES[0];
+    setCost("store_rent_per_month", st.rent);
+    setCost("store_handling", st.handling);
+    const h = HOME[radio("home")];
+    setCost("max_hold_days", h.days);
+    setCost("hold_loss_per_month", h.loss);
+    setCost("interest_per_month", yearlyRate() / 12);
+    const c = radio("commission");
+    setCost("commission", c === "custom" ? num("commission_custom", 7) : +c);
+    const box = radio("transport") === "custom" ? num("transport_custom", usualTransport()) : usualTransport();
+    setCost("transport_per_kg", box / (num("box_kg", 16) || 16));
+    $("risk_pct").value = radio("risk");
+    storeNote();
+    transportLabel();
+    save();
+  }
+
+  function storeNote() {
+    const kgBox = num("box_kg", 16) || 16;
+    const rent = parseFloat(document.querySelector('[data-cost="store_rent_per_month"]').value) || 0;
+    const hand = parseFloat(document.querySelector('[data-cost="store_handling"]').value) || 0;
+    $("store-note").textContent = t("store_note", { rent: Math.round(rent * kgBox), hand: Math.round(hand * kgBox) });
+  }
+  function transportLabel() {
+    if (!$("market").value) return;
+    $("transport-usual").textContent = t("transport_usual", { rs: usualTransport() });
+  }
+  function fillStores() {
+    const keep = $("store").value || STORES[0].id;
+    $("store").replaceChildren(...STORES.map((x) => el("option", { value: x.id }, x.name || t("store_other"))));
+    $("store").value = keep;
+  }
+
+  function costs() {
+    const out = {};
+    document.querySelectorAll("[data-cost]").forEach((i) => {
+      const v = parseFloat(i.value);
+      if (!Number.isNaN(v)) out[i.dataset.cost] = "pct" in i.dataset ? v / 100 : v;
+    });
+    return out;
+  }
+
+  function body() {
+    const owed = parseFloat($("owed").value);
+    return {
+      market: $("market").value,
+      variety: $("variety").value,
+      date: $("date").value || null,
+      grade: radio("grade"),
+      boxes: Math.max(1, parseInt($("boxes").value, 10) || 1),
+      box_kg: Math.max(1, num("box_kg", 16)),
+      max_downside: num("risk_pct", 10) / 100,
+      keep: radio("keep"),
+      shock: $("shock").checked,
+      shock_drop: $("shock_drop").value / 100,
+      costs: costs(),
+      loan_owed: radio("loan") !== "none" && !Number.isNaN(owed) ? owed : null,
+      cash_by: radio("cash") === "custom" && $("cash_custom").value ? $("cash_custom").value : null,
+      csv: state.csv,
+      source: "agmarknet",
+    };
+  }
+
+  // ---------- remember the grower's answers between visits ----------
+  const SAVE_KEY = "sebsathi.setup.v2";
+  const SAVED_RADIOS = ["grade", "keep", "home", "loan", "bank_rate", "agent_int", "agent_tied", "commission", "transport", "cash", "risk"];
+  const SAVED_INPUTS = ["boxes", "box_kg", "owed", "bank_rate_custom", "agent_int_custom", "commission_custom", "transport_custom", "cash_custom", "store"];
+  function save() {
+    if (state.restoring) return;
+    const s = { market: $("market").value, variety: $("variety").value };
+    SAVED_RADIOS.forEach((n) => (s[n] = radio(n)));
+    SAVED_INPUTS.forEach((id) => (s[id] = $(id).value));
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* private mode */ }
+  }
+  function restore() {
+    let s;
+    try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (_) { s = null; }
+    if (!s) return null;
+    state.restoring = true;
+    SAVED_RADIOS.forEach((n) => s[n] != null && setRadio(n, s[n]));
+    SAVED_INPUTS.forEach((id) => { if (s[id] != null && s[id] !== "") $(id).value = s[id]; });
+    state.restoring = false;
+    return s;
+  }
+
+  // ---------- market and variety lists ----------
+  function fillSelect(sel, values, keep) {
+    sel.replaceChildren(...values.map((v) => el("option", { value: v }, v)));
+    if (values.includes(keep)) sel.value = keep;
+  }
   function pickVariety(prefer) {
-    const vs = state.meta.markets[$("market").value];
-    fillSelect($("variety"), Object.keys(vs), prefer);
+    fillSelect($("variety"), Object.keys(state.meta.markets[$("market").value]), prefer);
     seriesDates();
   }
   function seriesDates() {
@@ -149,11 +215,29 @@
     $("date").max = info.last;
     $("date").value = info.default_date;
     state.size = info.size;
-    if (state.last) $("source").textContent = t("source_banner", { last: info.last });
-    state.last_price = info.last;
+    state.lastPrice = info.last;
     $("source").textContent = t("source_banner", { last: info.last });
+    transportLabel();
   }
 
+  async function loadMeta(prefer = {}) {
+    const meta = await api("/api/meta", { csv: state.csv });
+    state.meta = meta;
+    $("demo").hidden = !meta.synthetic;
+    $("source").hidden = meta.kind !== "agmarknet";
+    const markets = Object.keys(meta.markets);
+    fillSelect($("market"), markets, prefer.market || $("market").value || "Sopore (Nowpora)");
+    pickVariety(prefer.variety || $("variety").value || "Delicious");
+    fillSelect($("p-market"), markets, $("market").value);
+    fillSelect($("p-variety"), Object.keys(meta.markets[$("p-market").value]), $("variety").value);
+    $("scenarios-bar").hidden = meta.kind !== "agmarknet";
+    document.querySelectorAll("[data-cost]").forEach((i) => {
+      const v = meta.default_costs[i.dataset.cost];
+      if (i.value === "" && v != null) i.value = "pct" in i.dataset ? +(v * 100).toFixed(2) : v;
+    });
+  }
+
+  // ---------- advice ----------
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(run, 250);
@@ -172,49 +256,58 @@
       if (my !== seq) return;
       $("error").textContent = t("error") + e.message;
       $("error").hidden = false;
-      ["verdict", "choices-card", "history-card", "bt-card"].forEach((id) => ($(id).hidden = true));
+      ["verdict", "choices-card", "history-card", "bt-card", "home-verdict"].forEach((id) => ($(id).hidden = true));
     } finally {
       if (my === seq) $("loading").hidden = true;
     }
   }
 
-  // ---------- render ----------
   function render(r) {
-    const v = r.verdict, kg = r.kg, now = r.price_today, boxes = Math.round(kg / r.box_kg);
-    const grade = document.querySelector('input[name="grade"]:checked').value;
+    const v = r.verdict, kg = r.kg, sell = r.sell_net, price = r.price_today, boxes = Math.round(kg / r.box_kg);
+    const grade = radio("grade");
+    const today = t("today_price", { p: kgFmt(price), g: grade, date: r.date })
+      + (r.kind === "agmarknet" && state.size ? " · " + t("size_" + state.size) : "");
+    const title = t("v_" + v.action, { days: v.days });
+    const keepBoxes = Math.round(boxes * v.store_share);
+    const split = v.action === "SPLIT"
+      ? t("split_detail", { sell: boxes - keepBoxes, keep: keepBoxes, days: v.days, how: t("how_" + v.wait_action) }) : "";
+    const breakeven = v.breakeven && v.breakeven_days
+      ? t("breakeven", { p: kgFmt(v.breakeven), days: v.breakeven_days, now: kgFmt(price) }) : "";
 
+    // advice page
     const card = $("verdict");
     card.className = "card verdict " + v.action;
     card.hidden = false;
-    $("today").textContent = t("today_price", { p: kgFmt(now), g: grade, date: r.date })
-      + (r.kind === "agmarknet" && state.size ? " · " + t("size_" + state.size) : "");
-    $("v-title").textContent = t("v_" + v.action, { days: v.days });
-    if (v.action === "SPLIT") {
-      const keep = Math.round(boxes * v.store_share);
-      $("v-split").textContent = t("split_detail", { sell: boxes - keep, keep, days: v.days, how: t("how_" + v.wait_action) });
-      $("v-split").hidden = false;
-    } else $("v-split").hidden = true;
+    $("today").textContent = today;
+    $("v-title").textContent = title;
+    $("v-split").textContent = split;
+    $("v-split").hidden = !split;
     $("v-reason").textContent = t("r_" + v.reason);
+    const tied = radio("loan") === "agent" && radio("agent_tied") === "yes";
+    $("v-warn").hidden = !(tied && (v.wait_action === "STORE"));
+    $("v-warn").textContent = t("warn_tied");
+    $("v-cap").hidden = r.max_wait_days == null;
+    if (r.max_wait_days != null) $("v-cap").textContent = t("cash_cap", { n: r.max_wait_days });
 
-    // scenario tiles
     const tiles = v.action === "SELL"
-      ? [[t("sell_today"), now]]
+      ? [[t("sell_today"), sell]]
       : [[t("bad"), v.low], [t("typical"), v.typical], [t("good"), v.high]];
     $("scenarios").replaceChildren(...tiles.map(([k, perKg]) => {
-      const diff = (perKg - now) * kg;
+      const diff = (perKg - sell) * kg;
       const kids = [el("div", { class: "k" }, k + " · " + t("whole_lot")), el("div", { class: "v" }, rs(perKg * kg))];
       if (v.action !== "SELL") kids.push(el("div", { class: "d " + (diff >= 0 ? "up" : "down") }, signed(diff) + " " + t("vs_today")));
       kids.push(el("div", { class: "pb" }, rs(perKg * r.box_kg) + " " + t("per_box")));
       return el("div", { class: "scen" }, ...kids);
     }));
-    drawRange(v, now);
+    drawRange(v, sell);
+    $("v-breakeven").textContent = breakeven;
+    $("v-breakeven").hidden = !breakeven;
+    const c = costs();
+    $("v-costs").textContent = t("costs_used", {
+      rate: +(r.interest_used * 1200).toFixed(1), comm: Math.round((c.commission || 0) * 100),
+      tr: Math.round((c.transport_per_kg || 0) * r.box_kg),
+    });
 
-    if (v.breakeven && v.breakeven_days) {
-      $("v-breakeven").textContent = t("breakeven", { p: kgFmt(v.breakeven), days: v.breakeven_days, now: kgFmt(now) });
-      $("v-breakeven").hidden = false;
-    } else $("v-breakeven").hidden = true;
-
-    // all choices
     const head = el("tr", {}, ...[t("choice"), t("days"), t("bad"), t("typical"), t("good")].map((h) => el("th", {}, h)));
     const rows = r.options.map((o) => {
       const picked = o.action === (v.action === "SPLIT" ? v.wait_action : v.action) && o.days === v.days && v.reason !== "shock_hold";
@@ -224,9 +317,27 @@
     });
     $("choices").replaceChildren(el("thead", {}, head), el("tbody", {}, ...rows));
     $("choices-card").hidden = false;
-
-    drawChart(r.history);
+    drawChart($("chart"), r.history, t("history"));
     $("history-card").hidden = r.history.length < 2;
+
+    // dashboard
+    $("home-crop").textContent = t("home_crop", { boxes, variety: $("variety").value, market: $("market").value, grade });
+    const hv = $("home-verdict");
+    hv.className = "card verdict mini " + v.action;
+    hv.hidden = false;
+    $("home-today").textContent = today;
+    $("home-v-title").textContent = title;
+    $("home-v-split").textContent = split;
+    $("home-v-split").hidden = !split;
+    $("home-v-reason").textContent = t("r_" + v.reason);
+    $("home-v-money").textContent = v.action === "SELL"
+      ? t("home_money_sell", { total: rs(sell * kg) })
+      : t("home_money_wait", { total: rs(v.typical * kg), diff: signed((v.typical - sell) * kg), low: rs(v.low * kg), high: rs(v.high * kg) });
+    $("home-v-breakeven").textContent = breakeven;
+    $("home-v-breakeven").hidden = !breakeven;
+    drawChart($("home-chart"), r.history, t("history"));
+
+    // how it works page: this crop's backtest
     drawBacktest(r);
   }
 
@@ -258,9 +369,9 @@
     );
   }
 
-  function drawChart(hist) {
-    const W = 640, H = 220, P = { l: 40, r: 10, t: 10, b: 24 };
-    if (hist.length < 2) return $("chart").replaceChildren();
+  function drawChart(target, hist, label, opts = {}) {
+    const W = 640, H = opts.tall ? 280 : 220, P = { l: 40, r: 10, t: 10, b: 24 };
+    if (hist.length < 2) return target.replaceChildren();
     const xs = hist.map((h) => new Date(h.date).getTime()), ys = hist.map((h) => h.price);
     const x0 = xs[0], x1 = xs[xs.length - 1], y0 = Math.min(...ys) * 0.95, y1 = Math.max(...ys) * 1.05;
     const X = (x) => P.l + ((x - x0) / (x1 - x0)) * (W - P.l - P.r);
@@ -272,27 +383,49 @@
       if (text != null) n.textContent = text;
       return n;
     };
-    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("history") });
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label });
     for (let i = 0; i <= 3; i++) {
       const y = y0 + ((y1 - y0) * i) / 3;
       svg.append(s("line", { class: "ax", x1: P.l, x2: W - P.r, y1: Y(y), y2: Y(y) }));
       svg.append(s("text", { x: 4, y: Y(y) + 4 }, Math.round(y)));
     }
     const first = new Date(x0).getFullYear(), last = new Date(x1).getFullYear();
-    for (let yr = first + 1; yr <= last; yr++) {
+    const step = Math.max(1, Math.ceil((last - first) / 8));
+    for (let yr = first + 1; yr <= last; yr += step) {
       const x = X(new Date(yr, 0, 1).getTime());
       svg.append(s("line", { class: "ax", x1: x, x2: x, y1: P.t, y2: H - P.b }));
       svg.append(s("text", { x: x + 3, y: H - 6 }, yr));
     }
-    svg.append(s("polyline", { fill: "none", stroke: "#b3261e", "stroke-width": 2, "stroke-linejoin": "round",
-      points: hist.map((h, i) => `${X(xs[i]).toFixed(1)},${Y(h.price).toFixed(1)}`).join(" ") }));
+    // break the line where there is a gap of more than ~6 weeks (no trading off-season)
+    let seg = [];
+    const flush = () => {
+      if (seg.length > 1) svg.append(s("polyline", { fill: "none", stroke: "#b3261e", "stroke-width": 2, "stroke-linejoin": "round", points: seg.join(" ") }));
+      else if (seg.length === 1) { const [cx, cy] = seg[0].split(","); svg.append(s("circle", { cx, cy, r: 1.5, fill: "#b3261e" })); }
+      seg = [];
+    };
+    hist.forEach((h, i) => {
+      if (i && xs[i] - xs[i - 1] > 45 * 864e5) flush();
+      seg.push(`${X(xs[i]).toFixed(1)},${Y(h.price).toFixed(1)}`);
+    });
+    flush();
     svg.append(s("circle", { cx: X(x1), cy: Y(ys[ys.length - 1]), r: 4, fill: "#1b6e3a" }));
-    $("chart").replaceChildren(svg);
+    target.replaceChildren(svg);
+  }
+
+  function bars(target, items) {
+    const max = Math.max(...items.map((i) => i[1]));
+    target.replaceChildren(...items.map(([k, val]) => {
+      const fill = el("div", { class: "fill" });
+      fill.style.width = (val / max) * 100 + "%";
+      return el("div", { class: "bar" + (k === "follow" ? " ours" : "") },
+        el("span", {}, t(k)), el("div", {}, fill), el("span", { class: "num" }, "₹" + kgFmt(val)));
+    }));
   }
 
   function drawBacktest(r) {
     const bt = r.backtest, avg = bt.average;
     $("bt-card").hidden = false;
+    $("bt-title").textContent = t("bt_this", { variety: $("variety").value, market: $("market").value });
     if (!avg) {
       $("bt-bars").replaceChildren();
       $("bt-verdict").textContent = t(r.kind === "agmarknet" ? "bt_none_mandi" : "bt_none");
@@ -300,14 +433,7 @@
       $("bt-table").replaceChildren();
       return;
     }
-    const items = [["always_sell", avg.always_sell], ["always_store", avg.always_store], ["follow", avg.sebsathi]];
-    const max = Math.max(...items.map((i) => i[1]));
-    $("bt-bars").replaceChildren(...items.map(([k, val]) => {
-      const fill = el("div", { class: "fill" });
-      fill.style.width = (val / max) * 100 + "%";
-      return el("div", { class: "bar" + (k === "follow" ? " ours" : "") },
-        el("span", {}, t(k)), el("div", {}, fill), el("span", { class: "num" }, "₹" + kgFmt(val)));
-    }));
+    bars($("bt-bars"), [["always_sell", avg.always_sell], ["always_store", avg.always_store], ["follow", avg.sebsathi]]);
     $("bt-verdict").textContent = t(avg.beats_both ? "beats" : "not_beats", { n: avg.seasons });
     $("bt-demo").hidden = !r.synthetic;
     const head = el("tr", {}, ...[t("season"), t("advice"), t("always_sell"), t("always_store"), t("follow")].map((h) => el("th", {}, h)));
@@ -321,23 +447,84 @@
     $("bt-table").replaceChildren(el("thead", {}, head), el("tbody", {}, ...rows));
   }
 
+  // ---------- market prices page ----------
+  async function loadPrices() {
+    if (!state.meta) return;
+    const my = ++pseq;
+    try {
+      const res = await api("/api/prices", { market: $("p-market").value, variety: $("p-variety").value, csv: state.csv });
+      if (my !== pseq) return;
+      state.prices = res;
+      renderPrices(res);
+    } catch (e) {
+      $("p-meta").textContent = t("error") + e.message;
+    }
+  }
+
+  function renderPrices(p) {
+    const info = state.meta && state.meta.markets[$("p-market").value]?.[$("p-variety").value];
+    $("p-meta").textContent = t("p_meta", { n: p.records.toLocaleString("en-IN"), first: p.first, last: p.last })
+      + (info && info.size ? " · " + t("size_" + info.size) : "");
+    drawChart($("p-chart"), p.weekly, t("prices_title"), { tall: true });
+    const head = el("tr", {}, ...[t("season"), t("col_harvest"), t("col_spring"), t("col_change")].map((h) => el("th", {}, h)));
+    const rows = p.seasons.slice().reverse().map((s) => el("tr", {},
+      el("td", {}, String(s.season)), el("td", {}, "₹" + kgFmt(s.harvest)),
+      el("td", {}, s.spring == null ? "—" : "₹" + kgFmt(s.spring)),
+      el("td", { class: s.change == null ? "" : s.change >= 0 ? "up" : "down" }, s.change == null ? "—" : pct(s.change))));
+    $("p-seasons").replaceChildren(el("thead", {}, head), el("tbody", {}, ...rows));
+    const both = p.seasons.filter((s) => s.change != null);
+    if (both.length) {
+      const ups = both.filter((s) => s.change > 0).length;
+      const avg = both.reduce((a, s) => a + s.change, 0) / both.length;
+      $("p-summary").textContent = t("p_summary", { up: ups, n: both.length, avg: pct(avg) });
+    } else $("p-summary").textContent = t("p_no_spring");
+  }
+
+  // ---------- track record ----------
+  async function loadTrack() {
+    if (state.track) return renderTrack(state.track);
+    try {
+      const r = await fetch("track_record.json");
+      state.track = await r.json();
+      renderTrack(state.track);
+    } catch (e) {
+      $("track-summary").textContent = t("error") + e.message;
+    }
+  }
+  function renderTrack(tr) {
+    const o = tr.overall;
+    bars($("track-bars"), [["always_sell", o.always_sell], ["always_store", o.always_store], ["follow", o.sebsathi]]);
+    const gain = o.sebsathi / Math.max(o.always_sell, o.always_store) - 1;
+    $("track-summary").textContent = t("track_summary", { n: tr.cases, gain: pct(gain), sell: tr.advice.SELL || 0, store: tr.advice.STORE || 0, split: tr.advice.SPLIT || 0 });
+    const head = el("tr", {}, ...[t("market"), t("seasons_n"), t("always_sell"), t("always_store"), t("follow")].map((h) => el("th", {}, h)));
+    const rows = tr.series.map((s) => el("tr", {}, el("td", {}, `${s.market}, ${s.variety}`), el("td", {}, String(s.seasons)),
+      ...[s.always_sell, s.always_store, s.sebsathi].map((n) => el("td", {}, kgFmt(n)))));
+    $("track-table").replaceChildren(el("thead", {}, head), el("tbody", {}, ...rows));
+  }
+
   // ---------- events ----------
+  window.addEventListener("hashchange", route);
+  $("inputs").addEventListener("submit", (e) => e.preventDefault());
   document.querySelectorAll(".lang button").forEach((b) => b.addEventListener("click", () => {
     state.lang = b.dataset.lang;
     localStorage.setItem("lang", state.lang);
     applyLang();
   }));
-  $("market").addEventListener("change", () => { pickVariety($("variety").value); schedule(); });
-  $("variety").addEventListener("change", seriesDates);
-  const pctOut = (inp, out) => { out.textContent = inp.value + "%"; };
-  document.querySelectorAll('input[name="keep"], input[name="home"], input[name="loan"], input[name="risk"], #store')
-    .forEach((n) => n.addEventListener("change", applySimple));
-  $("box_kg").addEventListener("input", storeNote);
+  $("market").addEventListener("change", () => { pickVariety($("variety").value); applySimple(); schedule(); });
+  $("variety").addEventListener("change", () => { seriesDates(); save(); });
+  $("p-market").addEventListener("change", () => {
+    fillSelect($("p-variety"), Object.keys(state.meta.markets[$("p-market").value]), $("p-variety").value);
+    loadPrices();
+  });
+  $("p-variety").addEventListener("change", loadPrices);
+  document.querySelectorAll('#inputs input[type="radio"], #store').forEach((n) => n.addEventListener("change", applySimple));
+  ["bank_rate_custom", "agent_int_custom", "commission_custom", "transport_custom", "box_kg", "boxes", "owed", "cash_custom"]
+    .forEach((id) => $(id).addEventListener("input", applySimple));
   document.querySelectorAll("[data-cost]").forEach((n) => n.addEventListener("input", storeNote));
-  $("shock_drop").addEventListener("input", () => pctOut($("shock_drop"), $("shock_drop_out")));
+  $("shock_drop").addEventListener("input", () => { $("shock_drop_out").textContent = $("shock_drop").value + "%"; });
   $("shock").addEventListener("change", () => { $("shock-drop-row").hidden = !$("shock").checked; });
-  document.querySelector(".inputs").addEventListener("input", schedule);
-  document.querySelector(".inputs").addEventListener("change", schedule);
+  $("inputs").addEventListener("input", schedule);
+  $("inputs").addEventListener("change", schedule);
 
   $("csv").addEventListener("change", async (e) => {
     const f = e.target.files[0];
@@ -349,6 +536,7 @@
       await loadMeta();
       $("upload-status").textContent = t("using_upload", { name: f.name });
       $("use-demo").hidden = false;
+      applySimple();
       schedule();
     } catch (err) {
       state.csv = null;
@@ -361,36 +549,45 @@
     $("upload-status").textContent = "";
     $("use-demo").hidden = true;
     await loadMeta();
+    applySimple();
     schedule();
   });
 
   // real past cases from the Agmarknet data, one per verdict; each sets a few inputs and re-runs
   const SCENARIOS = {
-    store: { market: "Jammu (Narwal)", variety: "Delicious", date: "2025-10-15", grade: "A", risk: 10, shock: false },
-    split: { market: "Jammu (Narwal)", variety: "Delicious", date: "2016-10-15", grade: "A", risk: 10, shock: false },
-    hold: { market: "Shopian", variety: "Delicious", date: "2025-10-15", grade: "A", risk: 10, shock: false },
-    shock: { market: "Sopore (Nowpora)", variety: "Delicious", date: "2025-10-15", grade: "A", risk: 10, shock: true },
-    sell: { market: "Sopore (Nowpora)", variety: "Delicious", date: "2025-10-15", grade: "A", risk: 10, shock: false },
+    store: { market: "Jammu (Narwal)", variety: "Delicious", date: "2025-10-15", shock: false },
+    split: { market: "Jammu (Narwal)", variety: "Delicious", date: "2016-10-15", shock: false },
+    hold: { market: "Shopian", variety: "Delicious", date: "2025-10-15", shock: false },
+    shock: { market: "Sopore (Nowpora)", variety: "Delicious", date: "2025-10-15", shock: true },
+    sell: { market: "Sopore (Nowpora)", variety: "Delicious", date: "2025-10-15", shock: false },
   };
-  const SCN_BASE = { keep: "either", store: "lassipora", home: "good", loan: "bank" };
+  const SCN_BASE = { grade: "A", keep: "either", home: "good", loan: "bank", bank_rate: "7", commission: "7",
+                     transport: "usual", cash: "no", risk: "10" };
   document.querySelectorAll("[data-scn]").forEach((b) => b.addEventListener("click", () => {
     const sc = SCENARIOS[b.dataset.scn];
     $("market").value = sc.market;
     pickVariety(sc.variety);
-    setRadio("grade", sc.grade);
-    $("date").value = sc.date;
-    setRadio("keep", SCN_BASE.keep); setRadio("home", SCN_BASE.home); setRadio("loan", SCN_BASE.loan);
-    setRadio("risk", sc.risk); $("store").value = SCN_BASE.store;
+    Object.entries(SCN_BASE).forEach(([k, v]) => setRadio(k, v));
+    $("store").value = "lassipora";
+    $("owed").value = "";
     applySimple();
+    $("date").value = sc.date;
     $("shock").checked = sc.shock; $("shock-drop-row").hidden = !sc.shock;
     run();
     $("verdict").scrollIntoView({ behavior: "smooth", block: "start" });
   }));
 
   // ---------- start ----------
-  pctOut($("shock_drop"), $("shock_drop_out"));
+  $("shock_drop_out").textContent = $("shock_drop").value + "%";
+  const saved = restore();
   applyLang();
-  loadMeta().then(() => { applySimple(); run(); }).catch((e) => {
+  route();
+  loadMeta(saved || {}).then(() => {
+    if (saved && saved.store) $("store").value = saved.store;
+    applySimple();
+    run();
+    if (location.hash.startsWith("#/prices")) loadPrices();
+  }).catch((e) => {
     $("error").textContent = t("error") + e.message;
     $("error").hidden = false;
   });

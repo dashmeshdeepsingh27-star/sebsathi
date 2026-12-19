@@ -24,6 +24,8 @@ class Costs:
     store_handling: float = 2.0          # Rs/kg once: transport, grading, in/out
     interest_per_month: float = 0.01     # cost of money tied up
     max_hold_days: int = 90
+    commission: float = 0.0              # share of the sale price kept by the commission agent
+    transport_per_kg: float = 0.0        # Rs/kg to get the fruit to the mandi (paid whenever you sell)
 
 
 @dataclass
@@ -36,8 +38,14 @@ class Option:
 
 
 def _price_near(series: pd.Series, when: pd.Timestamp):
-    window = series[when - pd.Timedelta(days=WINDOW_DAYS): when + pd.Timedelta(days=WINDOW_DAYS)]
-    return None if window.empty else float(window.median())
+    """Median price within WINDOW_DAYS of `when` (inclusive), or None. Series index must be sorted."""
+    idx = series.index.values
+    span = np.timedelta64(WINDOW_DAYS, "D")
+    at = np.datetime64(when)
+    # compare in the index's own unit so numpy does not convert the whole array on each call
+    lo = idx.searchsorted((at - span).astype(idx.dtype), "left")
+    hi = idx.searchsorted((at + span).astype(idx.dtype), "right")
+    return None if lo >= hi else float(np.median(series.values[lo:hi]))
 
 
 def past_ratios(series: pd.Series, today: pd.Timestamp, days: int) -> list:
@@ -55,15 +63,20 @@ def past_ratios(series: pd.Series, today: pd.Timestamp, days: int) -> list:
 
 
 def net_value(price: float, action: str, days: int, costs: Costs) -> float:
-    """What one kg held today is worth after waiting `days` and selling at `price`."""
+    """What one kg held today is worth after waiting `days` and selling at `price`.
+
+    Commission and transport are paid on every sale, now or later.
+    """
     months = days / 30
+    keep = 1 - costs.commission
     if action == "SELL":
-        return price
+        return price * keep - costs.transport_per_kg
     if action == "HOLD":
-        value = price * (1 - costs.hold_loss_per_month) ** months - costs.hold_cost_per_month * months
+        value = (price * keep * (1 - costs.hold_loss_per_month) ** months
+                 - costs.hold_cost_per_month * months - costs.transport_per_kg)
     else:
-        value = (price * (1 - costs.store_loss_per_month) ** months
-                 - costs.store_rent_per_month * months - costs.store_handling)
+        value = (price * keep * (1 - costs.store_loss_per_month) ** months
+                 - costs.store_rent_per_month * months - costs.store_handling - costs.transport_per_kg)
     return value / (1 + costs.interest_per_month) ** months
 
 
@@ -73,7 +86,8 @@ def options_for(series: pd.Series, today: pd.Timestamp, costs: Costs,
     if history.empty or (today - history.index[-1]).days > 21:
         raise ValueError("No price in the last 3 weeks before the chosen date.")
     now = float(history.iloc[-1])
-    options = [Option("SELL", 0, now, now, now)]
+    sell = net_value(now, "SELL", 0, costs)
+    options = [Option("SELL", 0, sell, sell, sell)]
     for days in horizons:
         ratios = past_ratios(history, today, days)
         if len(ratios) < MIN_YEARS:

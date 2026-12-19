@@ -1,0 +1,72 @@
+{
+ "source": "Agmarknet modal prices (Directorate of Marketing and Inspection, Ministry of Agriculture and Farmers Welfare) via data.gov.in",
+ "cases": 35,
+ "overall": {
+  "always_sell": 34.75,
+  "always_store": 34.49,
+  "sebsathi": 38.29
+ },
+ "advice": {
+  "SELL": 26,
+  "STORE": 7,
+  "SPLIT": 2
+ },
+ "series": [
+  {
+   "market": "Jammu (Narwal)",
+   "variety": "Delicious",
+   "seasons": 11,
+   "always_sell": 33.7,
+   "always_store": 49.3,
+   "sebsathi": 48.8
+  },
+  {
+   "market": "Delhi (Azadpur)",
+   "variety": "Delicious",
+   "seasons": 8,
+   "always_sell": 34.7,
+   "always_store": 25.5,
+   "sebsathi": 34.7
+  },
+  {
+   "market": "Delhi (Azadpur)",
+   "variety": "Royal Delicious",
+   "seasons": 7,
+   "always_sell": 50.3,
+   "always_store": 42.2,
+   "sebsathi": 44.3
+  },
+  {
+   "market": "Parimpora (Srinagar)",
+   "variety": "Delicious",
+   "seasons": 4,
+   "always_sell": 39.4,
+   "always_store": 25.4,
+   "sebsathi": 39.4
+  },
+  {
+   "market": "Jammu (Narwal)",
+   "variety": "American",
+   "seasons": 2,
+   "always_sell": 7.2,
+   "always_store": 11.2,
+   "sebsathi": 7.2
+  },
+  {
+   "market": "Jammu (Narwal)",
+   "variety": "Maharaji",
+   "seasons": 2,
+   "always_sell": 8.9,
+   "always_store": 12.3,
+   "sebsathi": 8.9
+  },
+  {
+   "market": "Delhi (Azadpur)",
+   "variety": "Golden",
+   "seasons": 1,
+   "always_sell": 25.9,
+   "always_store": 16.4,
+   "sebsathi": 25.9
+  }
+ ]
+}
