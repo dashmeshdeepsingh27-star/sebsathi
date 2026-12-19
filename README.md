@@ -2,6 +2,8 @@
 
 **Sell, hold, store or split?** A decision companion for Kashmir's apple growers.
 
+**Live app: [sebsathi.vercel.app](https://sebsathi.vercel.app)** (try `?lang=hi` or `?lang=ur`)
+
 Price apps tell a grower what apples sold for. SebSathi answers the question they actually face at harvest: *what should I do with my crop?* It turns past mandi prices, the grower's own storage costs and their appetite for risk into one verdict, with the rupee range behind it.
 
 Built for the **Adaptics Open Innovation Hackathon 2026** (agricultural supply chain / rural development).
