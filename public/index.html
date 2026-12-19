@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SebSathi: sell, hold or store?</title>
+  <meta name="description" content="Sell, hold, store or split? Decision help for Kashmir apple growers, in rupees.">
+  <meta name="theme-color" content="#b3261e">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="36" height="36">
+      <div>
+        <h1>SebSathi</h1>
+        <p class="tagline" data-t="tagline"></p>
+      </div>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="en" lang="en">EN</button>
+      <button data-lang="hi" lang="hi">हिं</button>
+      <button data-lang="ur" lang="ur">اردو</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="demo" class="banner" data-t="demo" hidden></p>
+
+    <div class="layout">
+      <section class="card inputs" aria-labelledby="crop-h">
+        <h2 id="crop-h" data-t="your_crop"></h2>
+
+        <div class="grid2">
+          <label><span data-t="market"></span><select id="market"></select></label>
+          <label><span data-t="variety"></span><select id="variety"></select></label>
+        </div>
+
+        <fieldset class="grade">
+          <legend data-t="grade"></legend>
+          <div class="seg" id="grade">
+            <label><input type="radio" name="grade" value="A" checked><span>A</span></label>
+            <label><input type="radio" name="grade" value="B"><span>B</span></label>
+            <label><input type="radio" name="grade" value="C"><span>C</span></label>
+          </div>
+          <small data-t="grade_note"></small>
+        </fieldset>
+
+        <div class="grid2">
+          <label><span data-t="boxes"></span><input id="boxes" type="number" min="1" step="1" value="200" inputmode="numeric"></label>
+          <label><span data-t="box_kg"></span><input id="box_kg" type="number" min="1" max="60" step="0.5" value="16" inputmode="decimal"></label>
+        </div>
+        <label><span data-t="date"></span><input id="date" type="date"></label>
+
+        <label class="switch">
+          <input id="shock" type="checkbox">
+          <span data-t="shock"></span>
+        </label>
+        <label id="shock-drop-row" hidden>
+          <span><span data-t="shock_drop"></span> <output id="shock_drop_out"></output></span>
+          <input id="shock_drop" type="range" min="5" max="60" step="5" value="20">
+        </label>
+
+        <label>
+          <span><span data-t="risk"></span> <output id="risk_out"></output></span>
+          <input id="risk" type="range" min="0" max="40" step="1" value="10">
+        </label>
+
+        <details>
+          <summary data-t="costs"></summary>
+          <div class="grid2 costs">
+            <label><span data-t="c_hold_loss"></span><input data-cost="hold_loss_per_month" data-pct type="number" min="0" max="50" step="0.5"></label>
+            <label><span data-t="c_hold_cost"></span><input data-cost="hold_cost_per_month" type="number" min="0" max="50" step="0.1"></label>
+            <label><span data-t="c_store_loss"></span><input data-cost="store_loss_per_month" data-pct type="number" min="0" max="50" step="0.5"></label>
+            <label><span data-t="c_store_rent"></span><input data-cost="store_rent_per_month" type="number" min="0" max="50" step="0.1"></label>
+            <label><span data-t="c_handling"></span><input data-cost="store_handling" type="number" min="0" max="100" step="0.5"></label>
+            <label><span data-t="c_interest"></span><input data-cost="interest_per_month" data-pct type="number" min="0" max="20" step="0.1"></label>
+            <label><span data-t="c_max_hold"></span><input data-cost="max_hold_days" type="number" min="0" max="365" step="1"></label>
+          </div>
+        </details>
+
+        <details>
+          <summary data-t="upload"></summary>
+          <p><small data-t="upload_help"></small></p>
+          <input id="csv" type="file" accept=".csv,text/csv">
+          <p id="upload-status" class="muted"></p>
+          <button id="use-demo" class="link" type="button" data-t="use_demo" hidden></button>
+          <p><a href="sample_prices_SYNTHETIC.csv" download>sample_prices_SYNTHETIC.csv</a></p>
+        </details>
+      </section>
+
+      <section class="results" aria-live="polite">
+        <div id="error" class="card error" hidden></div>
+        <div id="loading" class="muted" data-t="loading" hidden></div>
+
+        <article id="verdict" class="card verdict" hidden>
+          <p class="today" id="today"></p>
+          <h2 id="v-title"></h2>
+          <p id="v-split" class="split"></p>
+          <p id="v-reason"></p>
+          <div class="range" id="range"></div>
+          <div class="scenarios" id="scenarios"></div>
+          <p id="v-breakeven" class="breakeven"></p>
+          <p class="muted small" data-t="disclaimer"></p>
+        </article>
+
+        <article class="card" id="choices-card" hidden>
+          <h3 data-t="choices"></h3>
+          <div class="table-wrap"><table id="choices"></table></div>
+        </article>
+
+        <article class="card" id="history-card" hidden>
+          <h3 data-t="history"></h3>
+          <div id="chart" class="chart"></div>
+        </article>
+
+        <article class="card" id="bt-card" hidden>
+          <h3 data-t="backtest"></h3>
+          <p class="small" data-t="backtest_help"></p>
+          <div id="bt-bars"></div>
+          <p id="bt-verdict"></p>
+          <p id="bt-demo" class="muted small" data-t="demo_bt_note" hidden></p>
+          <details><summary data-t="per_season"></summary><div class="table-wrap"><table id="bt-table"></table></div></details>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <a id="src" href="https://github.com/" target="_blank" rel="noopener" data-t="source"></a>
+    ·
+    <a id="howlink" href="https://github.com/#how-it-decides" target="_blank" rel="noopener" data-t="how"></a>
+    · Adaptics Open Innovation Hackathon 2026
+  </footer>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
