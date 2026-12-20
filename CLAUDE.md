@@ -1,0 +1,37 @@
+# SebSathi
+
+Decision helper for Kashmir apple growers: from past Agmarknet mandi prices, the grower's costs and their risk limit, it advises **SELL / HOLD / STORE / SPLIT** with a bad / typical / good ₹ range. Live at https://sebsathi.vercel.app. See README.md for the full product description.
+
+## Stack
+
+- Python 3.12, FastAPI, pandas and numpy. The backend is in `sebsathi/` and `app.py` re-exports `app` for Vercel.
+- The frontend is plain HTML, CSS and JS in `public/` with no build step. `public/i18n.js` holds the English, Hindi and Urdu strings (Urdu is right to left).
+- Deployed on Vercel (`vercel.json`). Tests, scripts and the synthetic CSV are excluded from the function bundle.
+
+## Commands
+
+```bash
+pip install -r requirements-dev.txt
+uvicorn app:app --reload          # http://localhost:8000, API docs at /docs
+python -m pytest                  # full suite, about 2s
+python scripts/backtest_report.py # regenerates public/track_record.json
+```
+
+## Layout
+
+- `sebsathi/model.py`: `Costs`, `Option`, the seasonal percentile forecast (`past_ratios`, `options_for`), `net_value`, `breakeven_price` and the base `backtest`.
+- `sebsathi/decision.py`: `decide()` (the verdict flow), `split_share`, grade factors (`GRADE_FACTOR`), `allow()` for storage constraints and `compare_backtest`.
+- `sebsathi/data.py`: CSV loading and validation (`date,market,variety,price_per_kg`) and `make_sample()`, the synthetic data used in tests.
+- `sebsathi/api.py`: `GET /api/health`, `POST /api/meta`, `/api/advise` and `/api/prices`.
+- `public/app.js`: all UI logic, plus the placeholder cost constants (`STORES`, `HOME`, `TRANSPORT_PER_BOX`, loan rates).
+- `scripts/`: fetch from data.gov.in (needs `DATA_GOV_IN_KEY`), clean raw Agmarknet data, and the backtest report.
+
+## Conventions and gotchas
+
+- Prices are **₹ per kg** internally. Agmarknet quotes ₹ per quintal, so divide by 100 when cleaning.
+- `data/apple_prices_agmarknet.csv` and `public/apple_prices_agmarknet.csv` are identical copies. Update both together.
+- Keep the forecast simple and checkable by hand (percentiles of past same-window moves). Don't swap in an opaque model without being asked.
+- Cost numbers are labelled placeholders, not quotes. Keep that framing in UI text and docs.
+- Any change to user-facing text needs all three languages in `public/i18n.js`.
+- If the decision logic or the data changes, rerun `scripts/backtest_report.py` and update the backtest table in README.md.
+- Run `python -m pytest` before committing.
