@@ -30,6 +30,11 @@ FILTERS = [
 ]
 
 
+def hide(message: str, key: str) -> str:
+    """Never print the API key, even if an error message echoes the request."""
+    return message.replace(key, "***")
+
+
 def fetch(key: str, extra: dict) -> list[dict]:
     rows, offset = [], 0
     while True:
@@ -43,12 +48,12 @@ def fetch(key: str, extra: dict) -> list[dict]:
                     text = r.read().decode("utf-8")
                 break
             except Exception as e:  # noqa: BLE001 - retry any network hiccup
-                print(f"  retry {attempt + 1}: {e}", file=sys.stderr)
+                print(f"  retry {attempt + 1}: {hide(str(e), key)}", file=sys.stderr)
                 time.sleep(5 * (attempt + 1))
         else:
             raise SystemExit("Giving up: data.gov.in did not answer.")
         if text.lstrip().startswith("{"):
-            raise SystemExit(f"data.gov.in error: {text[:200]}")
+            raise SystemExit(f"data.gov.in error: {hide(text[:200], key)}")
         page = list(csv.DictReader(io.StringIO(text)))
         rows += page
         print(f"  {extra} offset {offset}: {len(page)} rows", file=sys.stderr)
