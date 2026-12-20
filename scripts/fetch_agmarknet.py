@@ -21,10 +21,12 @@ RESOURCE = "35985678-0d79-46b4-9ed6-6f13308a1d24"
 URL = f"https://api.data.gov.in/resource/{RESOURCE}"
 PAGE = 1000
 
-# Kashmir terminal markets plus Delhi's Azadpur, where most Kashmir apples are sold.
+# Kashmir terminal markets plus Delhi, where most Kashmir apples are sold (Azadpur). Delhi is fetched
+# by state, not market name, because Agmarknet renamed "Azadpur" to "Azadpur APMC" / "APMC Azadpur"
+# in late 2025; clean_agmarknet.py maps the names and drops the other Delhi markets.
 FILTERS = [
     {"State": "Jammu and Kashmir"},
-    {"State": "NCT of Delhi", "Market": "Azadpur"},
+    {"State": "NCT of Delhi"},
 ]
 
 

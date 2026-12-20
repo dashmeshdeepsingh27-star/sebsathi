@@ -1,0 +1,84 @@
+# Weekly refresh of the Agmarknet apple prices from data.gov.in.
+# Needs the repository secret DATA_GOV_IN_KEY (free key from data.gov.in, My Account -> API key).
+# If the data changed it commits the new CSVs and track record; Vercel then redeploys the app.
+# If data.gov.in is down or the new data looks wrong, the run fails, nothing is committed and
+# GitHub emails the repository owner. Run it by hand from the Actions tab with "Run workflow".
+name: Refresh apple prices
+
+on:
+  schedule:
+    - cron: "17 2 * * 1" # Mondays 02:17 UTC (07:47 in India)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-prices
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # -eo pipefail, so a failing check piped into tee still fails the run
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Download prices from data.gov.in
+        env:
+          DATA_GOV_IN_KEY: ${{ secrets.DATA_GOV_IN_KEY }}
+        run: |
+          if [ -z "$DATA_GOV_IN_KEY" ]; then
+            echo "::error::Add the repository secret DATA_GOV_IN_KEY (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          python scripts/fetch_agmarknet.py "$RUNNER_TEMP/apple_raw.csv"
+
+      - name: Clean
+        run: |
+          {
+            echo '## Cleaning report'
+            echo '```'
+            python scripts/clean_agmarknet.py "$RUNNER_TEMP/apple_raw.csv" "$RUNNER_TEMP/apple_new.csv"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check nothing was lost
+        run: |
+          python scripts/check_refresh.py data/apple_prices_agmarknet.csv "$RUNNER_TEMP/apple_new.csv" \
+            | tee "$RUNNER_TEMP/check.md"
+          { echo '## New data'; cat "$RUNNER_TEMP/check.md"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update data and track record
+        run: |
+          cp "$RUNNER_TEMP/apple_new.csv" data/apple_prices_agmarknet.csv
+          cp "$RUNNER_TEMP/apple_new.csv" public/apple_prices_agmarknet.csv
+          python scripts/backtest_report.py
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Commit if anything changed
+        run: |
+          if git diff --quiet; then
+            echo "No new prices this week." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/apple_prices_agmarknet.csv public/apple_prices_agmarknet.csv public/track_record.json
+          git commit -m "Refresh Agmarknet apple prices ($(date -u +%Y-%m-%d))"
+          git push

@@ -24,12 +24,14 @@ python scripts/backtest_report.py # regenerates public/track_record.json
 - `sebsathi/data.py`: CSV loading and validation (`date,market,variety,price_per_kg`) and `make_sample()`, the synthetic data used in tests.
 - `sebsathi/api.py`: `GET /api/health`, `POST /api/meta`, `/api/advise` and `/api/prices`.
 - `public/app.js`: all UI logic, plus the placeholder cost constants (`STORES`, `HOME`, `TRANSPORT_PER_BOX`, loan rates).
-- `scripts/`: fetch from data.gov.in (needs `DATA_GOV_IN_KEY`), clean raw Agmarknet data, and the backtest report.
+- `scripts/`: fetch from data.gov.in (needs `DATA_GOV_IN_KEY`), clean raw Agmarknet data, `check_refresh.py` (refuses a refresh that loses data), and the backtest report.
+- `.github/workflows/refresh-prices.yml`: weekly automatic price refresh. It commits the two CSVs and `public/track_record.json`.
 
 ## Conventions and gotchas
 
 - Prices are **₹ per kg** internally. Agmarknet quotes ₹ per quintal, so divide by 100 when cleaning.
 - `data/apple_prices_agmarknet.csv` and `public/apple_prices_agmarknet.csv` are identical copies. Update both together.
+- Agmarknet renames mandis (e.g. Azadpur is now "Azadpur APMC" / "APMC Azadpur"); new names go in `MARKETS` in `scripts/clean_agmarknet.py`. Since November 2025 Kashmir and Delhi use Grade A/B labels, which the cleaning step does not keep yet.
 - Keep the forecast simple and checkable by hand (percentiles of past same-window moves). Don't swap in an opaque model without being asked.
 - Cost numbers are labelled placeholders, not quotes. Keep that framing in UI text and docs.
 - Any change to user-facing text needs all three languages in `public/i18n.js`.
