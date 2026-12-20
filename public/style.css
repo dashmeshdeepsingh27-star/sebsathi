@@ -197,3 +197,6 @@ body { padding-bottom: 4.5rem; }
 .prose ol, .prose ul { padding-inline-start: 1.2rem; margin: .4rem 0; }
 td.up { color: var(--green); } td.down { color: var(--red); }
 .sub-h { margin: 1rem 0 .3rem; font-size: .95rem; }
+.banner.offline { background: #fff4d6; color: #6b4e00; border-color: #ecd58f; }
+.install p { margin: 0 0 .6rem; }
+button.btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; font-size: .9rem; }

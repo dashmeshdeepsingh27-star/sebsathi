@@ -7,6 +7,9 @@
   <meta name="description" content="Sell, hold, store or split? Decision help for Kashmir apple growers, in rupees, on real Agmarknet mandi prices.">
   <meta name="theme-color" content="#b3261e">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SebSathi">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -35,6 +38,7 @@
   <main>
     <p id="demo" class="banner" data-t="demo" hidden></p>
     <p id="source" class="banner real" hidden></p>
+    <p id="offline" class="banner offline" role="status" hidden></p>
     <div id="error" class="card error" hidden></div>
 
     <!-- ===================== DASHBOARD ===================== -->
@@ -60,6 +64,12 @@
           <h3 data-t="home_trend"></h3>
           <div id="home-chart" class="chart"></div>
           <a href="#/prices" data-t="home_all_prices"></a>
+        </article>
+
+        <article id="install-card" class="card install" hidden>
+          <p data-t="install_why"></p>
+          <button id="install-btn" class="btn" type="button" data-t="install_btn" hidden></button>
+          <p id="install-ios" class="small muted" data-t="install_ios" hidden></p>
         </article>
 
         <article class="card links">

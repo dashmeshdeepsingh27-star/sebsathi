@@ -1,6 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "app.py": { "excludeFiles": "{tests/**,data/sample_prices_SYNTHETIC.csv,public/**,.venv/**,scripts/**}" }
-  }
+    "app.py": {
+      "excludeFiles": "{tests/**,data/sample_prices_SYNTHETIC.csv,public/**,.venv/**,scripts/**}"
+    }
+  },
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
 }

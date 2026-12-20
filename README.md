@@ -10,7 +10,7 @@ Built for the **Adaptics Open Innovation Hackathon 2026** (agricultural supply c
 
 ## What it does
 
-Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left):
+Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left). It **installs like an app** (Chrome's "Install app" button on the dashboard, or Share → Add to Home Screen on iPhone) and **works with no signal**: it opens offline and shows the last advice and prices it fetched, with a note saying when they were saved.
 
 1. **Dashboard**: the verdict for your crop at a glance, the rupee result, the break-even price and a 3-year price trend. Your answers are remembered on the phone.
 2. **Get advice**: a few taps, then **Sell, Hold, Store or Split** with a bad / typical / good ₹ range for the whole lot and per box, the break-even price and every option compared.
@@ -126,6 +126,7 @@ sebsathi/decision.py   verdict: grade, split selling, shock hold, backtest vs si
 sebsathi/data.py       CSV loading and validation, synthetic data generator
 sebsathi/api.py        HTTP API: POST /api/meta, /api/advise, /api/prices
 public/                web app, 4 pages (plain HTML, CSS and JS, no build step)
+public/sw.js           service worker: opens the app offline
 tests/                 pytest suite
 ```
 

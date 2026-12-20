@@ -8,6 +8,7 @@
     csv: null, csvName: "", meta: null, last: null, prices: null, track: null, size: null, lastPrice: null,
   };
   let timer = null, seq = 0, pseq = 0;
+  const LOCALES = { en: "en-IN", hi: "hi-IN", ur: "ur-IN" };
 
   // ---------- helpers ----------
   const t = (key, vars = {}) => {
@@ -31,13 +32,44 @@
   };
   const num = (id, fallback = 0) => { const v = parseFloat($(id).value); return Number.isNaN(v) ? fallback : v; };
 
+  // The last answers from the server are kept on the phone, so the app still shows them with no signal.
+  const SAVED_API = "sebsathi.api.v1", SAVED_MAX = 40, API_TIMEOUT_MS = 15000;
+  function savedAnswers() {
+    try { return JSON.parse(localStorage.getItem(SAVED_API) || "{}"); } catch (_) { return {}; }
+  }
+  function keepAnswer(key, data) {
+    const all = savedAnswers();
+    all[key] = { at: Date.now(), data };
+    const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
+    keys.slice(SAVED_MAX).forEach((k) => delete all[k]);
+    try { localStorage.setItem(SAVED_API, JSON.stringify(all)); } catch (_) { /* storage full or private mode */ }
+  }
+  function showOffline(at) {
+    const date = new Date(at).toLocaleString(LOCALES[state.lang], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    $("offline").textContent = t("offline_saved", { date });
+    $("offline").hidden = false;
+  }
+
   async function api(path, payload) {
-    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const body = JSON.stringify(payload);
+    const key = path + " " + body;
+    const keep = !payload.csv; // an uploaded CSV stays private and is never saved
+    let r;
+    try {
+      r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body,
+                              signal: AbortSignal.timeout ? AbortSignal.timeout(API_TIMEOUT_MS) : undefined });
+    } catch (e) {
+      const saved = keep && savedAnswers()[key];
+      if (saved) { showOffline(saved.at); return saved.data; }
+      throw new Error(t("offline_none"));
+    }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       const d = j.detail;
       throw new Error(typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : `HTTP ${r.status}`);
     }
+    if (keep) keepAnswer(key, j);
+    $("offline").hidden = true;
     return j;
   }
 
@@ -582,6 +614,33 @@
     run();
     $("verdict").scrollIntoView({ behavior: "smooth", block: "start" });
   }));
+
+  // ---------- install as an app, and work offline ----------
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    $("install-card").hidden = false;
+    $("install-btn").hidden = false;
+  });
+  $("install-btn").addEventListener("click", async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    $("install-card").hidden = true;
+  });
+  window.addEventListener("appinstalled", () => ($("install-card").hidden = true));
+  if (ios && !standalone) { // Safari has no install prompt: explain the Share menu instead
+    $("install-card").hidden = false;
+    $("install-ios").hidden = false;
+  }
+  window.addEventListener("online", () => { if (!$("offline").hidden) run(); });
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* app still works online */ }));
+  }
 
   // ---------- start ----------
   $("shock_drop_out").textContent = $("shock_drop").value + "%";
