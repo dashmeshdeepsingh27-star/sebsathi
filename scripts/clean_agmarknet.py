@@ -7,6 +7,11 @@ Usage:
 Steps: merge the different names one mandi is listed under (e.g. "Parimpore APMC"), keep the main
 varieties, keep one size grade per market and variety (whichever has the most records, Large or Medium)
 so sizes are not mixed, take the daily median, drop obvious entry errors, and keep series with 5+ years.
+
+From about 10 November 2025 Agmarknet labels Kashmir and Delhi apples by quality (Grade A, Grade B)
+instead of size. A series that stopped reporting its size then continues with its Grade A prices
+(SebSathi's grade A uses the listed price); a series still reporting its size (Jammu) keeps it.
+The forecast compares price moves within each season, so only the 2025-26 season mixes the labels.
 """
 import sys, pandas as pd
 src, out = sys.argv[1], sys.argv[2]
@@ -25,18 +30,26 @@ unmapped = recent[~recent.market.isin(MARKETS)].market.value_counts()
 print('Markets in the last year that are not used (rename? add to MARKETS):')
 print(unmapped.head(15).to_string() if len(unmapped) else '  none')
 mapped = recent[recent.market.isin(MARKETS) & recent.variety.isin(VARIETIES)]
-print('Grades in the last year for the markets used (only Large and Medium are kept):')
+print('Grades in the last year for the markets used (Large or Medium, then Grade A after the switch, are kept):')
 print(mapped.grade.value_counts().to_string() if len(mapped) else '  none')
 print()
 df = df[df.market.isin(MARKETS) & df.variety.isin(VARIETIES)].copy()
 df['market'] = df.market.map(MARKETS); df['variety'] = df.variety.map(VARIETIES)
-df = df[df.grade.isin(['Large', 'Medium'])]
+SIZES = ['Large', 'Medium']
+SWITCH = pd.Timestamp('2025-11-10')  # Agmarknet moved from size labels to Grade A / B about here
+df = df[df.grade.isin(SIZES + ['Grade A'])]
 keep = []
 for (m, v), g in df.groupby(['market', 'variety']):
-    grade = g.grade.value_counts().idxmax()
-    g = g[g.grade == grade]
-    if g.date.dt.year.nunique() < 5: continue
-    keep.append(g.assign(grade=grade))
+    sized = g[g.grade.isin(SIZES)]
+    if sized.empty: continue
+    size = sized.grade.value_counts().idxmax()
+    part = g[g.grade == size]
+    after_size = part[part.date >= SWITCH]
+    after_a = g[(g.grade == 'Grade A') & (g.date >= SWITCH)]
+    if len(after_a) > len(after_size):  # this mandi switched labels: continue with Grade A
+        part = pd.concat([part[part.date < SWITCH], after_a])
+    if part.date.dt.year.nunique() < 5: continue
+    keep.append(part)
 if not keep:
     sys.exit('No market and variety has 5+ years of Large or Medium prices: the download is incomplete or the names changed.')
 df = pd.concat(keep)

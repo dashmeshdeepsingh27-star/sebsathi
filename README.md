@@ -55,7 +55,7 @@ The app runs on **real mandi prices**: Agmarknet modal prices (Directorate of Ma
 - Outside the valley: Jammu (Narwal), Delhi (Azadpur)
 - Varieties: Delicious, Royal Delicious, American, Maharaji, Golden
 
-Agmarknet quotes ₹ per quintal; SebSathi uses ₹ per kg (divided by 100). Agmarknet lists size (Large, Medium), not quality grade, so each series keeps one size to avoid mixing them.
+Agmarknet quotes ₹ per quintal; SebSathi uses ₹ per kg (divided by 100). Until about 10 November 2025 Agmarknet listed size (Large, Medium), not quality grade, so each series keeps one size to avoid mixing them. Since then Kashmir and Delhi mandis list quality (Grade A, Grade B); a series that switched continues with its Grade A prices, which SebSathi's grade A already uses as the listed price. Jammu still lists size and keeps it. The forecast compares price moves within each season, so only the 2025-26 season mixes the two labels, and the app shows where the switch happens.
 
 **Automatic refresh.** A GitHub workflow (`.github/workflows/refresh-prices.yml`) downloads the prices every Monday, cleans them, reruns the backtest and tests, and commits only if something changed; Vercel then redeploys. It needs a free data.gov.in API key saved as the repository secret `DATA_GOV_IN_KEY`. `scripts/check_refresh.py` refuses any refresh that would lose a series, shorten one, or drop rows, so an outage at data.gov.in leaves the app on the last good data. Each run's summary lists new rows and any mandi names or grade labels the cleaning step did not use. You can also start it from the Actions tab with "Run workflow".
 
@@ -140,7 +140,7 @@ API docs are served at `/docs` when running.
 
 ## Limits and next steps
 
-- Since about 10 November 2025 Agmarknet labels Kashmir and Delhi apples by quality (Grade A, Grade B) instead of size (Large, Medium), so those series are not yet extended past that date; Jammu still reports sizes. Next is deciding how to join the two labels, plus arrival volumes as a glut signal.
+- Grade A prices after November 2025 are joined to older size-labelled prices with no overlap to calibrate them; watch the 2025-26 season in the backtest. Next is arrival volumes as a glut signal.
 - The shock switch is set by the grower; next is reading NH-44 traffic advisories and mandi arrival volumes automatically.
 - A few seasons is a small sample. With more data, a quantile model (for example LightGBM) can replace the seasonal baseline.
 - Hindi and Urdu text should be reviewed by native speakers. Voice input and WhatsApp alerts are planned.

@@ -31,7 +31,7 @@ python scripts/backtest_report.py # regenerates public/track_record.json
 
 - Prices are **₹ per kg** internally. Agmarknet quotes ₹ per quintal, so divide by 100 when cleaning.
 - `data/apple_prices_agmarknet.csv` and `public/apple_prices_agmarknet.csv` are identical copies. Update both together.
-- Agmarknet renames mandis (e.g. Azadpur is now "Azadpur APMC" / "APMC Azadpur"); new names go in `MARKETS` in `scripts/clean_agmarknet.py`. Since November 2025 Kashmir and Delhi use Grade A/B labels, which the cleaning step does not keep yet.
+- Agmarknet renames mandis (e.g. Azadpur is now "Azadpur APMC" / "APMC Azadpur"); new names go in `MARKETS` in `scripts/clean_agmarknet.py`. Since about 10 November 2025 Kashmir and Delhi use Grade A/B labels; `clean_agmarknet.py` continues a switched series with Grade A (`SWITCH`), and `series_labels` in `sebsathi/api.py` tells the app where.
 - Keep the forecast simple and checkable by hand (percentiles of past same-window moves). Don't swap in an opaque model without being asked.
 - Cost numbers are labelled placeholders, not quotes. Keep that framing in UI text and docs.
 - Any change to user-facing text needs all three languages in `public/i18n.js`.

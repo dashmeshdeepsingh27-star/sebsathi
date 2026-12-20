@@ -215,6 +215,7 @@
     $("date").max = info.last;
     $("date").value = info.default_date;
     state.size = info.size;
+    state.gradeAFrom = info.grade_a_from;
     state.lastPrice = info.last;
     $("source").textContent = t("source_banner", { last: info.last });
     transportLabel();
@@ -262,11 +263,16 @@
     }
   }
 
+  function sizeLabel() {
+    const size = t("size_" + state.size);
+    return state.gradeAFrom ? t("size_then_a", { size, date: state.gradeAFrom }) : size;
+  }
+
   function render(r) {
     const v = r.verdict, kg = r.kg, sell = r.sell_net, price = r.price_today, boxes = Math.round(kg / r.box_kg);
     const grade = radio("grade");
     const today = t("today_price", { p: kgFmt(price), g: grade, date: r.date })
-      + (r.kind === "agmarknet" && state.size ? " · " + t("size_" + state.size) : "");
+      + (r.kind === "agmarknet" && state.size ? " · " + sizeLabel() : "");
     const title = t("v_" + v.action, { days: v.days });
     const keepBoxes = Math.round(boxes * v.store_share);
     const split = v.action === "SPLIT"
