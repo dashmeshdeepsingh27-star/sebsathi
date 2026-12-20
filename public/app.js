@@ -91,6 +91,7 @@
     document.documentElement.lang = state.lang;
     document.documentElement.dir = I18N[state.lang].dir;
     document.querySelectorAll("[data-t]").forEach((n) => (n.textContent = t(n.dataset.t)));
+    stopSpeaking();
     document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
     fillStores();
     storeNote();
@@ -301,6 +302,7 @@
   }
 
   function render(r) {
+    stopSpeaking();
     const v = r.verdict, kg = r.kg, sell = r.sell_net, price = r.price_today, boxes = Math.round(kg / r.box_kg);
     const grade = radio("grade");
     const today = t("today_price", { p: kgFmt(price), g: grade, date: r.date })
@@ -373,6 +375,9 @@
       : t("home_money_wait", { total: rs(v.typical * kg), diff: signed((v.typical - sell) * kg), low: rs(v.low * kg), high: rs(v.high * kg) });
     $("home-v-breakeven").textContent = breakeven;
     $("home-v-breakeven").hidden = !breakeven;
+    const stop = { en: ".", hi: "।", ur: "۔" }[state.lang]; // a full stop after the title, so the voice pauses
+    state.spoken = [title + stop, split, t("r_" + v.reason), $("v-warn").hidden ? "" : t("warn_tied"),
+                    $("home-v-money").textContent].filter(Boolean).join(" ");
     drawChart($("home-chart"), r.history, t("history"));
 
     // how it works page: this crop's backtest
@@ -614,6 +619,58 @@
     run();
     $("verdict").scrollIntoView({ behavior: "smooth", block: "start" });
   }));
+
+  // ---------- read the advice aloud, with the phone's own voices (works offline too) ----------
+  const SPEECH_LANG = { en: "en-IN", hi: "hi-IN", ur: "ur-IN" };
+  const canSpeak = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+  let speaking = false;
+  // "₹1,23,968" -> "123968 rupees", "+₹500" -> "plus 500 rupees", "/kg" -> "per kilo": voices read these better
+  const sayable = (s) => s
+    .replace(/([+−-]?)₹\s?(\d(?:[\d,]*\d)?(?:\.\d+)?)/g, (_, sign, n) =>
+      (sign === "+" ? t("sp_plus") + " " : sign ? t("sp_minus") + " " : "") + n.replace(/,/g, "") + " " + t("sp_rupees"))
+    .replace(/\/kg/g, " " + t("sp_per_kg"));
+  function voiceFor(lang) {
+    const voices = speechSynthesis.getVoices();
+    if (!voices.length) return undefined; // list not known (some Android phones): just ask for the language
+    const base = lang.split("-")[0];
+    const norm = (v) => v.lang.replace("_", "-").toLowerCase();
+    return voices.find((v) => norm(v) === lang.toLowerCase()) || voices.find((v) => norm(v).startsWith(base)) || null;
+  }
+  function setListen(on) {
+    speaking = on;
+    document.querySelectorAll("[data-listen]").forEach((b) => {
+      b.textContent = t(on ? "listen_stop" : "listen");
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
+  function stopSpeaking() {
+    if (canSpeak && speaking) speechSynthesis.cancel();
+    document.querySelectorAll("[data-listen-note]").forEach((n) => (n.hidden = true));
+    setListen(false);
+  }
+  function speak(note) {
+    if (speaking) return stopSpeaking();
+    if (!state.spoken) return;
+    const lang = SPEECH_LANG[state.lang];
+    const voice = voiceFor(lang);
+    if (voice === null) { note.textContent = t("no_voice"); note.hidden = false; return; }
+    const u = new SpeechSynthesisUtterance(sayable(state.spoken));
+    u.lang = voice ? voice.lang.replace("_", "-") : lang;
+    if (voice) u.voice = voice;
+    u.rate = 0.9;
+    u.onend = u.onerror = () => setListen(false);
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+    setListen(true);
+  }
+  if (canSpeak) {
+    document.querySelectorAll("[data-listen]").forEach((b) => {
+      b.hidden = false;
+      b.addEventListener("click", () => speak(b.parentElement.querySelector("[data-listen-note]")));
+    });
+    speechSynthesis.getVoices(); // starts loading the voice list early
+    window.addEventListener("hashchange", stopSpeaking);
+  }
 
   // ---------- install as an app, and work offline ----------
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;

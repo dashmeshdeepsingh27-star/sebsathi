@@ -200,3 +200,7 @@ td.up { color: var(--green); } td.down { color: var(--red); }
 .banner.offline { background: #fff4d6; color: #6b4e00; border-color: #ecd58f; }
 .install p { margin: 0 0 .6rem; }
 button.btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; font-size: .9rem; }
+.listen-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin: 0 0 .6rem; }
+.listen { background: var(--ink); color: #fff; border: 0; border-radius: 999px; padding: .55rem 1.1rem; min-height: 44px;
+          font: inherit; font-weight: 600; font-size: 1rem; cursor: pointer; }
+.listen[aria-pressed="true"] { background: var(--red); }

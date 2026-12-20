@@ -10,7 +10,7 @@ Built for the **Adaptics Open Innovation Hackathon 2026** (agricultural supply c
 
 ## What it does
 
-Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left). It **installs like an app** (Chrome's "Install app" button on the dashboard, or Share → Add to Home Screen on iPhone) and **works with no signal**: it opens offline and shows the last advice and prices it fetched, with a note saying when they were saved.
+Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left). It **installs like an app** (Chrome's "Install app" button on the dashboard, or Share → Add to Home Screen on iPhone) and **works with no signal**: it opens offline and shows the last advice and prices it fetched, with a note saying when they were saved. A **🔊 Listen** button reads the advice aloud in English, Hindi or Urdu with the phone's own voices, offline too; if the phone has no voice for that language, it says how to add one.
 
 1. **Dashboard**: the verdict for your crop at a glance, the rupee result, the break-even price and a 3-year price trend. Your answers are remembered on the phone.
 2. **Get advice**: a few taps, then **Sell, Hold, Store or Split** with a bad / typical / good ₹ range for the whole lot and per box, the break-even price and every option compared.
@@ -134,7 +134,7 @@ API docs are served at `/docs` when running.
 
 ## Roadmap
 
-- **Voice and WhatsApp.** The grower answers 3 or 4 questions by voice in Kashmiri, Urdu or Hindi and gets a one-line verdict back. This suits growers who don't read or type comfortably.
+- **Voice and WhatsApp.** The advice can already be read aloud. Next, the grower answers 3 or 4 questions by voice in Kashmiri, Urdu or Hindi and gets a one-line verdict back. This suits growers who don't read or type comfortably.
 - **Middleman mode.** An FPO or village agent enters local rates and prices once for many growers; growers just receive their verdict by SMS or WhatsApp.
 - **Real cold store rates.** Replace the example store list with quotes collected from CA operators, updated each season.
 - **Crowdsourced defaults.** Growers tap "my cost is higher / lower" and the regional defaults improve over time.
@@ -144,7 +144,7 @@ API docs are served at `/docs` when running.
 - Grade A prices after November 2025 are joined to older size-labelled prices with no overlap to calibrate them; watch the 2025-26 season in the backtest. Next is arrival volumes as a glut signal.
 - The shock switch is set by the grower; next is reading NH-44 traffic advisories and mandi arrival volumes automatically.
 - A few seasons is a small sample. With more data, a quantile model (for example LightGBM) can replace the seasonal baseline.
-- Hindi and Urdu text should be reviewed by native speakers. Voice input and WhatsApp alerts are planned.
+- Hindi and Urdu text should be reviewed by native speakers. Voice input (answering by speaking) and WhatsApp alerts are planned.
 - Advice only: the grower decides.
 
 ## Author

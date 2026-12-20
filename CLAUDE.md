@@ -23,7 +23,7 @@ python scripts/backtest_report.py # regenerates public/track_record.json
 - `sebsathi/decision.py`: `decide()` (the verdict flow), `split_share`, grade factors (`GRADE_FACTOR`), `allow()` for storage constraints and `compare_backtest`.
 - `sebsathi/data.py`: CSV loading and validation (`date,market,variety,price_per_kg`) and `make_sample()`, the synthetic data used in tests.
 - `sebsathi/api.py`: `GET /api/health`, `POST /api/meta`, `/api/advise` and `/api/prices`.
-- `public/app.js`: all UI logic, plus the placeholder cost constants (`STORES`, `HOME`, `TRANSPORT_PER_BOX`, loan rates). `api()` keeps the last 40 server answers in localStorage for offline use (never for an uploaded CSV).
+- `public/app.js`: all UI logic, plus the placeholder cost constants (`STORES`, `HOME`, `TRANSPORT_PER_BOX`, loan rates). `api()` keeps the last 40 server answers in localStorage for offline use (never for an uploaded CSV). Read aloud uses the browser's `speechSynthesis`: `render()` builds `state.spoken`, and `sayable()` turns `₹1,23,968` into words the voice reads well.
 - `public/sw.js`: service worker. Network first with a 4 s fallback to the saved copy, so updates show without bumping `CACHE`; bump it only when the `SHELL` file list changes. `/api/*` and the CSV are not cached here.
 - `public/manifest.json` and the PNG icons make the app installable; regenerate the PNGs from `icon.svg` if the logo changes.
 - `scripts/`: fetch from data.gov.in (needs `DATA_GOV_IN_KEY`), clean raw Agmarknet data, `check_refresh.py` (refuses a refresh that loses data), and the backtest report.
