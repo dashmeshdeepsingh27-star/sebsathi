@@ -84,7 +84,13 @@
     if (view === "prices") loadPrices();
     if (view === "about") loadTrack();
     window.scrollTo(0, 0);
+    if (routed) { // not on first load: tell screen readers the page changed
+      const h = document.querySelector(`[data-view="${view}"] h2, [data-view="${view}"] h3`);
+      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    }
+    routed = true;
   }
+  let routed = false;
 
   // ---------- language ----------
   function applyLang() {
@@ -376,6 +382,8 @@
     $("home-v-breakeven").textContent = breakeven;
     $("home-v-breakeven").hidden = !breakeven;
     const stop = { en: ".", hi: "।", ur: "۔" }[state.lang]; // a full stop after the title, so the voice pauses
+    const news = title + stop + " " + $("home-v-money").textContent;
+    if ($("announce").textContent !== news) $("announce").textContent = news;
     state.spoken = [title + stop, split, t("r_" + v.reason), $("v-warn").hidden ? "" : t("warn_tied"),
                     $("home-v-money").textContent].filter(Boolean).join(" ");
     drawChart($("home-chart"), r.history, t("history"));
@@ -426,7 +434,10 @@
       if (text != null) n.textContent = text;
       return n;
     };
-    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label });
+    const h0 = hist[0], h1 = hist[hist.length - 1];
+    const described = label + ": " + t("chart_sum", { d0: h0.date, a: kgFmt(h0.price), d1: h1.date, b: kgFmt(h1.price),
+                                                       lo: kgFmt(Math.min(...ys)), hi: kgFmt(Math.max(...ys)) });
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": described });
     for (let i = 0; i <= 3; i++) {
       const y = y0 + ((y1 - y0) * i) / 3;
       svg.append(s("line", { class: "ax", x1: P.l, x2: W - P.r, y1: Y(y), y2: Y(y) }));
@@ -617,7 +628,8 @@
     $("date").value = sc.date;
     $("shock").checked = sc.shock; $("shock-drop-row").hidden = !sc.shock;
     run();
-    $("verdict").scrollIntoView({ behavior: "smooth", block: "start" });
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    $("verdict").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   }));
 
   // ---------- read the advice aloud, with the phone's own voices (works offline too) ----------
@@ -698,6 +710,13 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* app still works online */ }));
   }
+
+  document.querySelectorAll(".table-wrap").forEach((w, i) => {
+    const h = (w.closest("details") && w.closest("details").querySelector("summary")) || w.closest(".card").querySelector("h2, h3");
+    w.tabIndex = 0;
+    w.setAttribute("role", "region");
+    if (h) { h.id = h.id || "table-h-" + i; w.setAttribute("aria-labelledby", h.id); }
+  });
 
   // ---------- start ----------
   $("shock_drop_out").textContent = $("shock_drop").value + "%";

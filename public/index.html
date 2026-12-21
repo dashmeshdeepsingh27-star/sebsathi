@@ -29,9 +29,9 @@
       <a href="#/about" data-nav="about" data-t="nav_about"></a>
     </nav>
     <div class="lang" role="group" aria-label="Language">
-      <button data-lang="en" lang="en">EN</button>
-      <button data-lang="hi" lang="hi">हिं</button>
-      <button data-lang="ur" lang="ur">اردو</button>
+      <button data-lang="en" lang="en" aria-label="EN, English">EN</button>
+      <button data-lang="hi" lang="hi" aria-label="हिंदी">हिं</button>
+      <button data-lang="ur" lang="ur" aria-label="اردو">اردو</button>
     </div>
   </header>
 
@@ -39,7 +39,7 @@
     <p id="demo" class="banner" data-t="demo" hidden></p>
     <p id="source" class="banner real" hidden></p>
     <p id="offline" class="banner offline" role="status" hidden></p>
-    <div id="error" class="card error" hidden></div>
+    <div id="error" class="card error" role="alert" hidden></div>
 
     <!-- ===================== DASHBOARD ===================== -->
     <section data-view="home" class="view">
@@ -255,7 +255,8 @@
           </details>
         </form>
 
-        <div class="results" aria-live="polite">
+        <p id="announce" class="sr-only" aria-live="polite"></p>
+        <div class="results">
           <div id="loading" class="muted" data-t="loading" hidden></div>
           <article id="verdict" class="card verdict" hidden>
             <p class="today" id="today"></p>
@@ -265,7 +266,7 @@
             <p id="v-reason"></p>
             <p id="v-warn" class="warn" hidden></p>
             <p id="v-cap" class="note-line" hidden></p>
-            <div class="range" id="range"></div>
+            <div class="range" id="range" aria-hidden="true"></div>
             <div class="scenarios" id="scenarios"></div>
             <p id="v-breakeven" class="breakeven"></p>
             <p id="v-costs" class="small muted"></p>

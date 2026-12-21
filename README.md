@@ -10,7 +10,7 @@ Built for the **Adaptics Open Innovation Hackathon 2026** (agricultural supply c
 
 ## What it does
 
-Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left). It **installs like an app** (Chrome's "Install app" button on the dashboard, or Share → Add to Home Screen on iPhone) and **works with no signal**: it opens offline and shows the last advice and prices it fetched, with a note saying when they were saved. A **🔊 Listen** button reads the advice aloud in English, Hindi or Urdu with the phone's own voices, offline too; if the phone has no voice for that language, it says how to add one.
+Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left). It **installs like an app** (Chrome's "Install app" button on the dashboard, or Share → Add to Home Screen on iPhone) and **works with no signal**: it opens offline and shows the last advice and prices it fetched, with a note saying when they were saved. A **🔊 Listen** button reads the advice aloud in English, Hindi or Urdu with the phone's own voices, offline too; if the phone has no voice for that language, it says how to add one. Buttons and choices are at least 44 px for easy tapping, the layout holds at double text size, and screen readers hear each new verdict and a description of every chart.
 
 1. **Dashboard**: the verdict for your crop at a glance, the rupee result, the break-even price and a 3-year price trend. Your answers are remembered on the phone.
 2. **Get advice**: a few taps, then **Sell, Hold, Store or Split** with a bad / typical / good ₹ range for the whole lot and per box, the break-even price and every option compared.

@@ -38,4 +38,5 @@ python scripts/backtest_report.py # regenerates public/track_record.json
 - Cost numbers are labelled placeholders, not quotes. Keep that framing in UI text and docs.
 - Any change to user-facing text needs all three languages in `public/i18n.js`.
 - If the decision logic or the data changes, rerun `scripts/backtest_report.py` and update the backtest table in README.md.
+- Accessibility: keep tap targets at least 44 px, give new charts a spoken description (`drawChart` builds one), and announce changes through `#announce`, not by making large areas `aria-live`. Size media queries in `em` so they follow the phone's font-size setting.
 - Run `python -m pytest` before committing.
