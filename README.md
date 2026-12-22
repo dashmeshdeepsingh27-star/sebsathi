@@ -10,7 +10,7 @@ Built for the **Adaptics Open Innovation Hackathon 2026** (agricultural supply c
 
 ## What it does
 
-Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left):
+Four pages, with a bottom tab bar on phones and a top menu on desktop, in English, Hindi and Urdu (right to left). It **installs like an app** (Chrome's "Install app" button on the dashboard, or Share → Add to Home Screen on iPhone) and **works with no signal**: it opens offline and shows the last advice and prices it fetched, with a note saying when they were saved. A **🔊 Listen** button reads the advice aloud in English, Hindi or Urdu with the phone's own voices, offline too; if the phone has no voice for that language, it says how to add one. Buttons and choices are at least 44 px for easy tapping, the layout holds at double text size, and screen readers hear each new verdict and a description of every chart.
 
 1. **Dashboard**: the verdict for your crop at a glance, the rupee result, the break-even price and a 3-year price trend. Your answers are remembered on the phone.
 2. **Get advice**: a few taps, then **Sell, Hold, Store or Split** with a bad / typical / good ₹ range for the whole lot and per box, the break-even price and every option compared.
@@ -55,7 +55,11 @@ The app runs on **real mandi prices**: Agmarknet modal prices (Directorate of Ma
 - Outside the valley: Jammu (Narwal), Delhi (Azadpur)
 - Varieties: Delicious, Royal Delicious, American, Maharaji, Golden
 
-Agmarknet quotes ₹ per quintal; SebSathi uses ₹ per kg (divided by 100). Agmarknet lists size (Large, Medium), not quality grade, so each series keeps one size to avoid mixing them. To refresh the data:
+Agmarknet quotes ₹ per quintal; SebSathi uses ₹ per kg (divided by 100). Until about 10 November 2025 Agmarknet listed size (Large, Medium), not quality grade, so each series keeps one size to avoid mixing them. Since then Kashmir and Delhi mandis list quality (Grade A, Grade B); a series that switched continues with its Grade A prices, which SebSathi's grade A already uses as the listed price. Jammu still lists size and keeps it. The forecast compares price moves within each season, so only the 2025-26 season mixes the two labels, and the app shows where the switch happens.
+
+**Automatic refresh.** A GitHub workflow (`.github/workflows/refresh-prices.yml`) downloads the prices every Monday, cleans them, reruns the backtest and tests, and commits only if something changed; Vercel then redeploys. It needs a free data.gov.in API key saved as the repository secret `DATA_GOV_IN_KEY`. `scripts/check_refresh.py` refuses any refresh that would lose a series, shorten one, or drop rows, so an outage at data.gov.in leaves the app on the last good data. Each run's summary lists new rows and any mandi names or grade labels the cleaning step did not use. You can also start it from the Actions tab with "Run workflow".
+
+To refresh by hand:
 
 ```bash
 DATA_GOV_IN_KEY=<your free key> python scripts/fetch_agmarknet.py /tmp/apple_raw.csv
@@ -122,6 +126,7 @@ sebsathi/decision.py   verdict: grade, split selling, shock hold, backtest vs si
 sebsathi/data.py       CSV loading and validation, synthetic data generator
 sebsathi/api.py        HTTP API: POST /api/meta, /api/advise, /api/prices
 public/                web app, 4 pages (plain HTML, CSS and JS, no build step)
+public/sw.js           service worker: opens the app offline
 tests/                 pytest suite
 ```
 
@@ -129,17 +134,17 @@ API docs are served at `/docs` when running.
 
 ## Roadmap
 
-- **Voice and WhatsApp.** The grower answers 3 or 4 questions by voice in Kashmiri, Urdu or Hindi and gets a one-line verdict back. This suits growers who don't read or type comfortably.
+- **Voice and WhatsApp.** The advice can already be read aloud. Next, the grower answers 3 or 4 questions by voice in Kashmiri, Urdu or Hindi and gets a one-line verdict back. This suits growers who don't read or type comfortably.
 - **Middleman mode.** An FPO or village agent enters local rates and prices once for many growers; growers just receive their verdict by SMS or WhatsApp.
 - **Real cold store rates.** Replace the example store list with quotes collected from CA operators, updated each season.
 - **Crowdsourced defaults.** Growers tap "my cost is higher / lower" and the regional defaults improve over time.
 
 ## Limits and next steps
 
-- Agmarknet data for most series ends in November 2025; next is a scheduled refresh from data.gov.in, plus arrival volumes as a glut signal.
+- Grade A prices after November 2025 are joined to older size-labelled prices with no overlap to calibrate them; watch the 2025-26 season in the backtest. Next is arrival volumes as a glut signal.
 - The shock switch is set by the grower; next is reading NH-44 traffic advisories and mandi arrival volumes automatically.
 - A few seasons is a small sample. With more data, a quantile model (for example LightGBM) can replace the seasonal baseline.
-- Hindi and Urdu text should be reviewed by native speakers. Voice input and WhatsApp alerts are planned.
+- Hindi and Urdu text should be reviewed by native speakers. Voice input (answering by speaking) and WhatsApp alerts are planned.
 - Advice only: the grower decides.
 
 ## Author

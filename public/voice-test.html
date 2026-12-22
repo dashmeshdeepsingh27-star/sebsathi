@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>SebSathi voice test</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .langs, .phrases { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
+    .langs button, .phrases button { min-height: 44px; padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font: inherit; cursor: pointer; }
+    .langs button[aria-pressed="true"], .phrases button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    button.mic { width: 100%; min-height: 64px; font-size: 1.2rem; justify-content: center; }
+    button.mic[aria-pressed="true"] { background: var(--red); }
+    .say { font-size: 1.3rem; font-weight: 700; margin: .3rem 0; }
+    .heard { font-size: 1.1rem; }
+    table td, table th { padding: .35rem .4rem; text-align: start; vertical-align: top; }
+    .ok { color: var(--green); font-weight: 700; } .no { color: var(--red); font-weight: 700; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Voice answers: phone test</h1>
+  <p>This page checks whether your phone can understand spoken answers in each language, before we build voice answers into SebSathi. It is only for testing and is not linked from the app.</p>
+  <p class="banner">In Chrome on Android, what you say is sent to Google's servers to be turned into text, so this needs internet. Nothing is sent to SebSathi or saved anywhere; the results stay on this page until you copy them.</p>
+
+  <p id="unsupported" class="card error" hidden>This browser has no speech recognition. Try Chrome on Android, or Safari on iPhone.</p>
+
+  <section class="card">
+    <h2>1. Pick a language</h2>
+    <div class="langs" id="langs" role="group" aria-label="Language"></div>
+    <h2>2. Pick what to say</h2>
+    <div class="phrases" id="phrases" role="group" aria-label="Phrase"></div>
+    <p class="say" id="say"></p>
+    <p class="small muted" id="hint"></p>
+    <button type="button" class="btn mic" id="mic" aria-pressed="false">🎤 Tap and speak</button>
+    <p class="heard" id="heard" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>3. Results</h2>
+    <p class="small">Try each phrase two or three times in each language, in a quiet place and then outdoors if you can. "Understood" is a rough automatic check: read what it heard too.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Results"><table id="results"><thead><tr><th>Language</th><th>Phrase</th><th>Heard</th><th>Sure</th><th>Understood</th></tr></thead><tbody></tbody></table></div>
+    <p><button type="button" class="btn" id="copy">Copy results</button> <span id="copied" class="small muted" aria-live="polite"></span></p>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  // Codes to try. Google lists Urdu as ur-PK; ur-IN and Kashmiri (ks-IN) may not be supported, which is part of the test.
+  const LANGS = [
+    { code: "hi-IN", name: "Hindi" }, { code: "ur-IN", name: "Urdu (India)" }, { code: "ur-PK", name: "Urdu (Pakistan)" },
+    { code: "ks-IN", name: "Kashmiri" }, { code: "en-IN", name: "English (India)" },
+  ];
+  // The answers SebSathi would ask for by voice. "match" lists what counts as understood (lower case, any script).
+  const PHRASES = [
+    { id: "boxes", label: "Number of boxes", say: { "hi": "दो सौ पेटी", "ur": "دو سو پیٹی", "en": "two hundred boxes", "ks": "(two hundred boxes, in Kashmiri)" },
+      match: ["200", "दो सौ", "دو سو", "two hundred"] },
+    { id: "market", label: "Market", say: { "hi": "सोपोर", "ur": "سوپور", "en": "Sopore", "ks": "(Sopore)" },
+      match: ["sopore", "सोपोर", "सोपोरे", "سوپور", "sopor"] },
+    { id: "variety", label: "Variety", say: { "hi": "डेलिशियस", "ur": "ڈیلیشس", "en": "Delicious", "ks": "(Delicious)" },
+      match: ["delicious", "डेलिशियस", "डिलीशियस", "ڈیلیشس", "ڈلیشس"] },
+    { id: "yes", label: "Yes", say: { "hi": "हाँ", "ur": "ہاں", "en": "yes", "ks": "(yes, in Kashmiri)" },
+      match: ["हाँ", "हां", "ہاں", "yes", "haan", "ha", "aa", "آ"] },
+    { id: "no", label: "No", say: { "hi": "नहीं", "ur": "نہیں", "en": "no", "ks": "(no, in Kashmiri)" },
+      match: ["नहीं", "नही", "نہیں", "no", "nahi", "na", "نہ"] },
+    { id: "money", label: "Money", say: { "hi": "पचास हज़ार रुपये", "ur": "پچاس ہزار روپے", "en": "fifty thousand rupees", "ks": "(fifty thousand rupees)" },
+      match: ["50000", "50,000", "पचास हज़ार", "पचास हजार", "پچاس ہزار", "fifty thousand"] },
+  ];
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let lang = LANGS[0], phrase = PHRASES[0], rec = null;
+  const rows = [];
+
+  function pick(group, items, current, onPick, label) {
+    group.replaceChildren(...items.map((it) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label(it); b.setAttribute("aria-pressed", String(it === current));
+      b.addEventListener("click", () => { onPick(it); draw(); });
+      return b;
+    }));
+  }
+  function draw() {
+    pick($("langs"), LANGS, lang, (l) => (lang = l), (l) => l.name);
+    pick($("phrases"), PHRASES, phrase, (p) => (phrase = p), (p) => p.label);
+    const base = lang.code.split("-")[0];
+    $("say").textContent = "Say: " + phrase.say[base];
+    $("say").lang = base; $("say").dir = base === "ur" ? "rtl" : "ltr";
+    $("hint").textContent = base === "ks" ? "Speak in Kashmiri. If it gives a 'language not supported' error, the phone cannot do Kashmiri." : "Speak naturally, as a grower would.";
+  }
+  const norm = (s) => s.toLowerCase().replace(/[.,!?।۔]/g, " ").replace(/\s+/g, " ").trim();
+  function understood(alts) {
+    // short words ("na", "ha") must match a whole word, longer ones anywhere
+    return alts.some((a) => phrase.match.some((m) => (m.length <= 3 ? norm(a).split(" ").includes(norm(m)) : norm(a).includes(norm(m)))));
+  }
+  function addRow(heard, conf, ok, error) {
+    const r = { lang: `${lang.name} (${lang.code})`, phrase: phrase.label, heard: error ? "error: " + error : heard, conf, ok: error ? null : ok };
+    rows.push(r);
+    const tr = document.createElement("tr");
+    [r.lang, r.phrase, r.heard, conf == null ? "" : Math.round(conf * 100) + "%"].forEach((x) => { const td = document.createElement("td"); td.textContent = x; tr.append(td); });
+    const td = document.createElement("td"); td.textContent = r.ok == null ? "–" : r.ok ? "yes" : "no"; td.className = r.ok == null ? "" : r.ok ? "ok" : "no"; tr.append(td);
+    $("results").tBodies[0].prepend(tr);
+  }
+  const ERRORS = {
+    "language-not-supported": "language not supported on this phone", "no-speech": "heard nothing, try again", "network": "no internet (needed for speech)",
+    "not-allowed": "microphone permission denied", "audio-capture": "no microphone found", "aborted": "stopped",
+  };
+  function listen() {
+    if (rec) { rec.stop(); return; }
+    rec = new Recognition();
+    rec.lang = lang.code; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
+    $("mic").setAttribute("aria-pressed", "true"); $("mic").textContent = "🎤 Listening… tap to stop";
+    $("heard").textContent = "";
+    let got = false;
+    rec.onresult = (e) => {
+      got = true;
+      const res = e.results[0];
+      const alts = [...res].map((a) => a.transcript);
+      const ok = understood(alts);
+      $("heard").textContent = `Heard: "${alts[0]}"` + (alts.length > 1 ? `  (also: ${alts.slice(1).join(" / ")})` : "") + (ok ? "  ✔ understood" : "  ✘ not understood");
+      addRow(alts.join(" / "), res[0].confidence || null, ok);
+    };
+    rec.onerror = (e) => { got = true; const m = ERRORS[e.error] || e.error; $("heard").textContent = "Problem: " + m; if (e.error !== "aborted") addRow("", null, false, m); };
+    rec.onend = () => {
+      if (!got) $("heard").textContent = "Heard nothing.";
+      rec = null; $("mic").setAttribute("aria-pressed", "false"); $("mic").textContent = "🎤 Tap and speak";
+    };
+    try { rec.start(); } catch (err) { $("heard").textContent = "Could not start: " + err.message; rec = null; }
+  }
+  $("copy").addEventListener("click", async () => {
+    const text = ["SebSathi voice test, " + navigator.userAgent, "language | phrase | heard | sure | understood",
+      ...rows.slice().map((r) => [r.lang, r.phrase, r.heard, r.conf == null ? "" : Math.round(r.conf * 100) + "%", r.ok == null ? "-" : r.ok ? "yes" : "no"].join(" | "))].join("\n");
+    try { await navigator.clipboard.writeText(text); $("copied").textContent = "Copied. Paste it into the chat."; }
+    catch (_) { $("copied").textContent = "Could not copy; take a screenshot instead."; }
+  });
+  if (!Recognition) { $("unsupported").hidden = false; $("mic").disabled = true; }
+  else $("mic").addEventListener("click", listen);
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@
     csv: null, csvName: "", meta: null, last: null, prices: null, track: null, size: null, lastPrice: null,
   };
   let timer = null, seq = 0, pseq = 0;
+  const LOCALES = { en: "en-IN", hi: "hi-IN", ur: "ur-IN" };
 
   // ---------- helpers ----------
   const t = (key, vars = {}) => {
@@ -31,13 +32,44 @@
   };
   const num = (id, fallback = 0) => { const v = parseFloat($(id).value); return Number.isNaN(v) ? fallback : v; };
 
+  // The last answers from the server are kept on the phone, so the app still shows them with no signal.
+  const SAVED_API = "sebsathi.api.v1", SAVED_MAX = 40, API_TIMEOUT_MS = 15000;
+  function savedAnswers() {
+    try { return JSON.parse(localStorage.getItem(SAVED_API) || "{}"); } catch (_) { return {}; }
+  }
+  function keepAnswer(key, data) {
+    const all = savedAnswers();
+    all[key] = { at: Date.now(), data };
+    const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
+    keys.slice(SAVED_MAX).forEach((k) => delete all[k]);
+    try { localStorage.setItem(SAVED_API, JSON.stringify(all)); } catch (_) { /* storage full or private mode */ }
+  }
+  function showOffline(at) {
+    const date = new Date(at).toLocaleString(LOCALES[state.lang], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    $("offline").textContent = t("offline_saved", { date });
+    $("offline").hidden = false;
+  }
+
   async function api(path, payload) {
-    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const body = JSON.stringify(payload);
+    const key = path + " " + body;
+    const keep = !payload.csv; // an uploaded CSV stays private and is never saved
+    let r;
+    try {
+      r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body,
+                              signal: AbortSignal.timeout ? AbortSignal.timeout(API_TIMEOUT_MS) : undefined });
+    } catch (e) {
+      const saved = keep && savedAnswers()[key];
+      if (saved) { showOffline(saved.at); return saved.data; }
+      throw new Error(t("offline_none"));
+    }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       const d = j.detail;
       throw new Error(typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : `HTTP ${r.status}`);
     }
+    if (keep) keepAnswer(key, j);
+    $("offline").hidden = true;
     return j;
   }
 
@@ -52,13 +84,20 @@
     if (view === "prices") loadPrices();
     if (view === "about") loadTrack();
     window.scrollTo(0, 0);
+    if (routed) { // not on first load: tell screen readers the page changed
+      const h = document.querySelector(`[data-view="${view}"] h2, [data-view="${view}"] h3`);
+      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    }
+    routed = true;
   }
+  let routed = false;
 
   // ---------- language ----------
   function applyLang() {
     document.documentElement.lang = state.lang;
     document.documentElement.dir = I18N[state.lang].dir;
     document.querySelectorAll("[data-t]").forEach((n) => (n.textContent = t(n.dataset.t)));
+    stopSpeaking();
     document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
     fillStores();
     storeNote();
@@ -215,6 +254,7 @@
     $("date").max = info.last;
     $("date").value = info.default_date;
     state.size = info.size;
+    state.gradeAFrom = info.grade_a_from;
     state.lastPrice = info.last;
     $("source").textContent = t("source_banner", { last: info.last });
     transportLabel();
@@ -262,11 +302,17 @@
     }
   }
 
+  function sizeLabel() {
+    const size = t("size_" + state.size);
+    return state.gradeAFrom ? t("size_then_a", { size, date: state.gradeAFrom }) : size;
+  }
+
   function render(r) {
+    stopSpeaking();
     const v = r.verdict, kg = r.kg, sell = r.sell_net, price = r.price_today, boxes = Math.round(kg / r.box_kg);
     const grade = radio("grade");
     const today = t("today_price", { p: kgFmt(price), g: grade, date: r.date })
-      + (r.kind === "agmarknet" && state.size ? " · " + t("size_" + state.size) : "");
+      + (r.kind === "agmarknet" && state.size ? " · " + sizeLabel() : "");
     const title = t("v_" + v.action, { days: v.days });
     const keepBoxes = Math.round(boxes * v.store_share);
     const split = v.action === "SPLIT"
@@ -335,6 +381,11 @@
       : t("home_money_wait", { total: rs(v.typical * kg), diff: signed((v.typical - sell) * kg), low: rs(v.low * kg), high: rs(v.high * kg) });
     $("home-v-breakeven").textContent = breakeven;
     $("home-v-breakeven").hidden = !breakeven;
+    const stop = { en: ".", hi: "।", ur: "۔" }[state.lang]; // a full stop after the title, so the voice pauses
+    const news = title + stop + " " + $("home-v-money").textContent;
+    if ($("announce").textContent !== news) $("announce").textContent = news;
+    state.spoken = [title + stop, split, t("r_" + v.reason), $("v-warn").hidden ? "" : t("warn_tied"),
+                    $("home-v-money").textContent].filter(Boolean).join(" ");
     drawChart($("home-chart"), r.history, t("history"));
 
     // how it works page: this crop's backtest
@@ -383,7 +434,10 @@
       if (text != null) n.textContent = text;
       return n;
     };
-    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label });
+    const h0 = hist[0], h1 = hist[hist.length - 1];
+    const described = label + ": " + t("chart_sum", { d0: h0.date, a: kgFmt(h0.price), d1: h1.date, b: kgFmt(h1.price),
+                                                       lo: kgFmt(Math.min(...ys)), hi: kgFmt(Math.max(...ys)) });
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": described });
     for (let i = 0; i <= 3; i++) {
       const y = y0 + ((y1 - y0) * i) / 3;
       svg.append(s("line", { class: "ax", x1: P.l, x2: W - P.r, y1: Y(y), y2: Y(y) }));
@@ -574,8 +628,95 @@
     $("date").value = sc.date;
     $("shock").checked = sc.shock; $("shock-drop-row").hidden = !sc.shock;
     run();
-    $("verdict").scrollIntoView({ behavior: "smooth", block: "start" });
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    $("verdict").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   }));
+
+  // ---------- read the advice aloud, with the phone's own voices (works offline too) ----------
+  const SPEECH_LANG = { en: "en-IN", hi: "hi-IN", ur: "ur-IN" };
+  const canSpeak = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+  let speaking = false;
+  // "₹1,23,968" -> "123968 rupees", "+₹500" -> "plus 500 rupees", "/kg" -> "per kilo": voices read these better
+  const sayable = (s) => s
+    .replace(/([+−-]?)₹\s?(\d(?:[\d,]*\d)?(?:\.\d+)?)/g, (_, sign, n) =>
+      (sign === "+" ? t("sp_plus") + " " : sign ? t("sp_minus") + " " : "") + n.replace(/,/g, "") + " " + t("sp_rupees"))
+    .replace(/\/kg/g, " " + t("sp_per_kg"));
+  function voiceFor(lang) {
+    const voices = speechSynthesis.getVoices();
+    if (!voices.length) return undefined; // list not known (some Android phones): just ask for the language
+    const base = lang.split("-")[0];
+    const norm = (v) => v.lang.replace("_", "-").toLowerCase();
+    return voices.find((v) => norm(v) === lang.toLowerCase()) || voices.find((v) => norm(v).startsWith(base)) || null;
+  }
+  function setListen(on) {
+    speaking = on;
+    document.querySelectorAll("[data-listen]").forEach((b) => {
+      b.textContent = t(on ? "listen_stop" : "listen");
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
+  function stopSpeaking() {
+    if (canSpeak && speaking) speechSynthesis.cancel();
+    document.querySelectorAll("[data-listen-note]").forEach((n) => (n.hidden = true));
+    setListen(false);
+  }
+  function speak(note) {
+    if (speaking) return stopSpeaking();
+    if (!state.spoken) return;
+    const lang = SPEECH_LANG[state.lang];
+    const voice = voiceFor(lang);
+    if (voice === null) { note.textContent = t("no_voice"); note.hidden = false; return; }
+    const u = new SpeechSynthesisUtterance(sayable(state.spoken));
+    u.lang = voice ? voice.lang.replace("_", "-") : lang;
+    if (voice) u.voice = voice;
+    u.rate = 0.9;
+    u.onend = u.onerror = () => setListen(false);
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+    setListen(true);
+  }
+  if (canSpeak) {
+    document.querySelectorAll("[data-listen]").forEach((b) => {
+      b.hidden = false;
+      b.addEventListener("click", () => speak(b.parentElement.querySelector("[data-listen-note]")));
+    });
+    speechSynthesis.getVoices(); // starts loading the voice list early
+    window.addEventListener("hashchange", stopSpeaking);
+  }
+
+  // ---------- install as an app, and work offline ----------
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    $("install-card").hidden = false;
+    $("install-btn").hidden = false;
+  });
+  $("install-btn").addEventListener("click", async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    $("install-card").hidden = true;
+  });
+  window.addEventListener("appinstalled", () => ($("install-card").hidden = true));
+  if (ios && !standalone) { // Safari has no install prompt: explain the Share menu instead
+    $("install-card").hidden = false;
+    $("install-ios").hidden = false;
+  }
+  window.addEventListener("online", () => { if (!$("offline").hidden) run(); });
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* app still works online */ }));
+  }
+
+  document.querySelectorAll(".table-wrap").forEach((w, i) => {
+    const h = (w.closest("details") && w.closest("details").querySelector("summary")) || w.closest(".card").querySelector("h2, h3");
+    w.tabIndex = 0;
+    w.setAttribute("role", "region");
+    if (h) { h.id = h.id || "table-h-" + i; w.setAttribute("aria-labelledby", h.id); }
+  });
 
   // ---------- start ----------
   $("shock_drop_out").textContent = $("shock_drop").value + "%";

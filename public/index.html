@@ -7,6 +7,9 @@
   <meta name="description" content="Sell, hold, store or split? Decision help for Kashmir apple growers, in rupees, on real Agmarknet mandi prices.">
   <meta name="theme-color" content="#b3261e">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SebSathi">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -26,16 +29,17 @@
       <a href="#/about" data-nav="about" data-t="nav_about"></a>
     </nav>
     <div class="lang" role="group" aria-label="Language">
-      <button data-lang="en" lang="en">EN</button>
-      <button data-lang="hi" lang="hi">हिं</button>
-      <button data-lang="ur" lang="ur">اردو</button>
+      <button data-lang="en" lang="en" aria-label="EN, English">EN</button>
+      <button data-lang="hi" lang="hi" aria-label="हिंदी">हिं</button>
+      <button data-lang="ur" lang="ur" aria-label="اردو">اردو</button>
     </div>
   </header>
 
   <main>
     <p id="demo" class="banner" data-t="demo" hidden></p>
     <p id="source" class="banner real" hidden></p>
-    <div id="error" class="card error" hidden></div>
+    <p id="offline" class="banner offline" role="status" hidden></p>
+    <div id="error" class="card error" role="alert" hidden></div>
 
     <!-- ===================== DASHBOARD ===================== -->
     <section data-view="home" class="view">
@@ -49,6 +53,7 @@
         <article id="home-verdict" class="card verdict mini" hidden>
           <p class="today" id="home-today"></p>
           <h2 id="home-v-title"></h2>
+          <div class="listen-row"><button type="button" class="listen" data-listen hidden></button><span class="small muted" data-listen-note hidden></span></div>
           <p id="home-v-split" class="split" hidden></p>
           <p id="home-v-reason"></p>
           <p id="home-v-money" class="money"></p>
@@ -60,6 +65,12 @@
           <h3 data-t="home_trend"></h3>
           <div id="home-chart" class="chart"></div>
           <a href="#/prices" data-t="home_all_prices"></a>
+        </article>
+
+        <article id="install-card" class="card install" hidden>
+          <p data-t="install_why"></p>
+          <button id="install-btn" class="btn" type="button" data-t="install_btn" hidden></button>
+          <p id="install-ios" class="small muted" data-t="install_ios" hidden></p>
         </article>
 
         <article class="card links">
@@ -244,16 +255,18 @@
           </details>
         </form>
 
-        <div class="results" aria-live="polite">
+        <p id="announce" class="sr-only" aria-live="polite"></p>
+        <div class="results">
           <div id="loading" class="muted" data-t="loading" hidden></div>
           <article id="verdict" class="card verdict" hidden>
             <p class="today" id="today"></p>
             <h2 id="v-title"></h2>
+            <div class="listen-row"><button type="button" class="listen" data-listen hidden></button><span class="small muted" data-listen-note hidden></span></div>
             <p id="v-split" class="split"></p>
             <p id="v-reason"></p>
             <p id="v-warn" class="warn" hidden></p>
             <p id="v-cap" class="note-line" hidden></p>
-            <div class="range" id="range"></div>
+            <div class="range" id="range" aria-hidden="true"></div>
             <div class="scenarios" id="scenarios"></div>
             <p id="v-breakeven" class="breakeven"></p>
             <p id="v-costs" class="small muted"></p>

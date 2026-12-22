@@ -35,8 +35,19 @@ def _agmarknet() -> pd.DataFrame:
 
 @lru_cache(maxsize=1)
 def _agmarknet_grades() -> dict:
-    raw = pd.read_csv(AGMARKNET_CSV, usecols=["market", "variety", "grade"]).drop_duplicates()
-    return {(r.market, r.variety): r.grade for r in raw.itertuples()}
+    return series_labels(pd.read_csv(AGMARKNET_CSV, usecols=["date", "market", "variety", "grade"]))
+
+
+def series_labels(raw: pd.DataFrame) -> dict:
+    """(market, variety) -> (size label, first Grade A date or None). Agmarknet switched from size
+    (Large, Medium) to quality grade in November 2025; clean_agmarknet.py joins the two."""
+    out = {}
+    for (m, v), g in raw.groupby(["market", "variety"]):
+        sizes = g[g["grade"] != "Grade A"]["grade"]
+        grade_a = g[g["grade"] == "Grade A"]["date"]
+        out[(m, v)] = (sizes.mode().iloc[0] if not sizes.empty else None,
+                       grade_a.min() if not grade_a.empty else None)
+    return out
 
 
 Source = Literal["agmarknet", "demo"]
@@ -109,7 +120,7 @@ def health():
 @app.post("/api/meta")
 def meta(body: MetaIn):
     df, kind = _prices(body.csv, body.source)
-    grades = _agmarknet_grades() if kind == "agmarknet" else {}
+    labels = _agmarknet_grades() if kind == "agmarknet" else {}
     markets = {}
     for (m, v), part in df.groupby(["market", "variety"]):
         series = part.set_index("date")["price_per_kg"].sort_index()
@@ -117,7 +128,8 @@ def meta(body: MetaIn):
             "default_date": harvest_date(series).date().isoformat(),
             "first": series.index.min().date().isoformat(),
             "last": series.index.max().date().isoformat(),
-            "size": grades.get((m, v)),
+            "size": labels.get((m, v), (None, None))[0],
+            "grade_a_from": labels.get((m, v), (None, None))[1],
         }
     return {
         "kind": kind,
